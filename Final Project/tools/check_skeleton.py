@@ -40,7 +40,7 @@ SKIP_EXT = {'.pth', '.pt', '.npz', '.pyc', '.zip', '.log'}
 
 STRICT_PREFIXES = ('evaluate.py', 'make_submission.py', 'grading/')
 DOCS = {'README.md', 'requirements.txt'}
-FREE_PREFIXES = ('agent/', 'train_rl.py', 'train_il.py', 'collect_data.py', 'gym_carla/envs/training.py')
+FREE_PREFIXES = ('agent/', 'agent_', 'promote_model.py', 'train_rl.py', 'train_il.py', 'collect_data.py', 'gym_carla/envs/training.py')
 # make_submission.py writes these into agent/ itself
 GENERATED_IN_AGENT = {'agent/requirements.txt', 'agent/check_result.json'}
 
@@ -130,11 +130,17 @@ AGENT_PATTERNS = [
 ]
 
 
-def scan_agent(problems, warnings):
-    agent_dir = os.path.join(STUDENT, 'agent')
+def agent_dirs():
+    """agent/ and every other submission candidate folder (agent_*/) that has an agent.py."""
+    return sorted(d for d in os.listdir(STUDENT)
+                  if d.startswith('agent') and os.path.isfile(os.path.join(STUDENT, d, 'agent.py')))
+
+
+def scan_agent(problems, warnings, name='agent'):
+    agent_dir = os.path.join(STUDENT, name)
     agent_py = os.path.join(agent_dir, 'agent.py')
     if not os.path.isfile(agent_py):
-        problems.append('student/agent/agent.py is missing')
+        problems.append(f'student/{name}/agent.py is missing')
         return
     for dirpath, dirnames, filenames in os.walk(agent_dir):
         dirnames[:] = [d for d in dirnames if d not in ('training', '__pycache__')]
@@ -151,15 +157,15 @@ def scan_agent(problems, warnings):
                     (problems if level == 'hard' else warnings).append(f'{rel}:{line}: {msg}')
     with open(agent_py, encoding='utf-8', errors='replace') as f:
         src = f.read()
-    for name, pat in [('class Agent', r'^class\s+Agent\b'), ('def reset', r'^\s+def\s+reset\s*\('),
+    for what, pat in [('class Agent', r'^class\s+Agent\b'), ('def reset', r'^\s+def\s+reset\s*\('),
                       ('def act', r'^\s+def\s+act\s*\(')]:
         if not re.search(pat, src, re.M):
-            problems.append(f'agent/agent.py: `{name}` not found (required by the grading)')
+            problems.append(f'{name}/agent.py: `{what}` not found (required by the grading)')
     if not re.search(r'^SENSORS\s*=', src, re.M):
-        warnings.append('agent/agent.py: no SENSORS (the default front camera will be used)')
+        warnings.append(f'{name}/agent.py: no SENSORS (the default front camera will be used)')
     training = os.path.join(agent_dir, 'training')
     if not os.path.isdir(training) or not os.listdir(training):
-        warnings.append('agent/training/ is empty or missing (copy your training code there before submitting)')
+        warnings.append(f'{name}/training/ is empty or missing (copy your training code there before submitting)')
 
 
 def main():
@@ -196,7 +202,11 @@ def main():
     for state, rel in groups.get('DOCS', []):
         warnings.append(f'release doc {state}: student/{rel}')
 
-    scan_agent(problems, warnings)
+    names = agent_dirs()
+    if 'agent' not in names:
+        problems.append('student/agent/agent.py is missing')
+    for name in names:
+        scan_agent(problems, warnings, name)
 
     if not args.quiet:
         print('== student/ vs student_original/')

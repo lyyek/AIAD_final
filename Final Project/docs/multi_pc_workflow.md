@@ -49,6 +49,16 @@ pip freeze > "../env/freeze_<machine_id>.txt"
 ## 3. Git 동기화 규칙
 
 - 원격: `origin` = GitHub `lyyek/AIAD_final`, 기본 브랜치 `main`. 두 PC 모두 `main`에서 작업한다 (1인 프로젝트, 동시에 두 PC에서 코드를 편집하지 않는 전제).
+- **변형 관리 규칙 (2026-12-10 결정)**
+
+  | 무엇이 다른가 | 방법 | 예 |
+  |---|---|---|
+  | 에이전트 내부만 (SENSORS, `make_obs`, 네트워크) | **폴더**: `agent/`(A), `agent_<이름>/` + `--agent` | `agent_camlidar/` (C) |
+  | 공용 코드 (보상 `training.py`, 행동 표현, PPO, 환경) | **브랜치** `exp/<이름>` → 효과 있으면 main에 merge, 없으면 삭제 | `exp/reward-v2`, `exp/steer-angle` |
+
+  - 이유: 폴더 방식은 공용 코드 수정이 모든 변형에 자동 반영되고 handoff가 하나로 유지된다. 공용 코드 자체를 바꾸는 실험은 폴더로 나눌 수 없으므로 브랜치로 격리해 main의 베이스라인을 보호한다.
+  - exp 브랜치 실험도 `config.json`에 commit과 코드 사본(`code/`)이 남는다. 기록(`EXPERIMENTS.md`, handoff)은 main에서 갱신한다.
+  - exp 브랜치로 학습 중인 PC에서는 그 실험이 끝날 때까지 브랜치를 바꾸지 않는다 (실행 중인 프로세스는 이미 코드를 읽었지만, 재개·평가 시 코드가 달라진다).
 - **시작**: `git pull --ff-only` → 실패하면(양쪽에 다른 커밋) 멈추고 원인을 확인한다. 자동 merge·rebase·force push는 하지 않는다.
 - **종료**: 변경을 commit → push. push가 거부되면 pull 후 충돌을 직접 확인한다.
 - 학습이 돌아가는 동안 코드를 다른 PC에서 고쳐야 하면: 학습 중인 PC는 실행 중인 코드의 commit을 `config.json`에 남기므로, 다른 PC에서 고쳐 push해도 실행 중인 실험에는 영향이 없다. 학습 PC에서 다음에 pull할 때만 반영된다.

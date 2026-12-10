@@ -65,6 +65,10 @@ CARLA 0.9.16 기반 강화학습 end-to-end 자율주행 과제(Town05 고정 �
 ## 6. 여러 컴퓨터 작업 (상세: `docs/multi_pc_workflow.md`)
 
 - 코드는 Git(GitHub `origin`)으로만 동기화한다. 시작 시 `git pull --ff-only`, 종료 시 commit + push. force push 금지.
+- 브랜치: 두 PC 모두 기본은 `main` (검증된 공용 코드, 에이전트 변형 폴더 `agent/`·`agent_*/`, handoff·실험 기록).
+  **에이전트 변형(센서·관측·네트워크)은 브랜치가 아니라 폴더로 나눈다** (`--agent`).
+  **공용 코드(보상, 행동 표현, PPO, 환경 래퍼)를 바꾸는 실험만 `exp/<이름>` 브랜치**에서 하고, 효과가 확인되면 main에 merge, 아니면 버린다.
+  handoff·`EXPERIMENTS.md`는 main에서만 갱신한다 (exp 브랜치 실험도 main의 기록에 등록).
 - 모델 가중치(`*.pth`)·체크포인트·데이터·원시 로그는 git에 넣지 않는다. PC 간 이동은 문서의 절차를 따르고 SHA256으로 확인한다.
 - 실험 ID는 `YYYYMMDD-HHMM_<machine>_<name>` 형식이라 두 PC의 결과 폴더가 겹치지 않는다. 다른 PC의 실험 폴더는 덮어쓰지 않는다.
 - 학습 중인 PC가 있으면 `handoff.md`의 "진행 중인 학습"에 기록하고, 그 실험 폴더는 다른 PC에서 건드리지 않는다.

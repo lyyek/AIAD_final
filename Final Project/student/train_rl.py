@@ -21,6 +21,7 @@
 #   python train_rl.py --resume experiments/<ID>                 # continue an interrupted run
 #   python train_rl.py --pretrained agent/model.pth --name rl-ft  # start from a trained model (e.g. train_il.py)
 #   python train_rl.py --name smoke --horizon 256 --total-updates 2   # quick check of the pipeline
+#   python train_rl.py --agent agent_camlidar --name camlidar     # train another agent folder (variant C)
 #   python evaluate.py                                           # official evaluation of agent/
 
 import os
@@ -29,6 +30,7 @@ import csv
 import json
 import time
 import random
+import shutil
 import argparse
 import platform
 import subprocess
@@ -44,7 +46,16 @@ import torch.optim as optim
 
 from evaluate import load_agent_module
 
-A = load_agent_module('agent')   # agent/agent.py: make_obs, ActorCritic, RunningMeanStd, save_checkpoint
+
+def _agent_dir():
+    """--agent is read before everything else: the agent module defines the network and the observation."""
+    p = argparse.ArgumentParser(add_help=False)
+    p.add_argument('--agent', default='agent')
+    return p.parse_known_args()[0].agent
+
+
+AGENT_DIR = _agent_dir()            # agent (variant A, default) or agent_camlidar (variant C)
+A = load_agent_module(AGENT_DIR)    # <agent>/agent.py: make_obs, ActorCritic, RunningMeanStd, save_checkpoint
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -206,6 +217,31 @@ def new_exp_dir(machine, name):
     return exp_id, path
 
 
+class _Tee:
+    """Console output also goes to <exp>/train.log (git-ignored raw log)."""
+    def __init__(self, *streams):
+        self.streams = streams
+
+    def write(self, s):
+        for st in self.streams:
+            st.write(s)
+            st.flush()
+
+    def flush(self):
+        for st in self.streams:
+            st.flush()
+
+
+def snapshot_code(exp_dir, tag):
+    """Copy the files that define this run (agent, trainer, reward) into <exp>/<tag>/: the exact code is kept
+    even if it was not committed (git 'dirty') or changes later."""
+    dst = os.path.join(exp_dir, tag)
+    os.makedirs(dst, exist_ok=True)
+    for src in (os.path.join(AGENT_DIR, 'agent.py'), os.path.join(HERE, 'train_rl.py'),
+                os.path.join(HERE, 'gym_carla', 'envs', 'training.py')):
+        shutil.copy2(src, dst)
+
+
 def atomic_save(obj, path):
     """Write to a temporary file, then replace: an interrupted save never destroys the previous file."""
     tmp = path + '.tmp'
@@ -253,6 +289,8 @@ def main_train(args):
     if args.resume:
         ckpt_path = args.resume if os.path.isfile(args.resume) else os.path.join(args.resume, 'checkpoints', 'last.pth')
         ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
+        if ckpt['config'].get('agent', 'agent') != AGENT_DIR:
+            raise RuntimeError('checkpoint was trained with --agent %s, not %s' % (ckpt['config'].get('agent'), AGENT_DIR))
         if ckpt['config']['obs_dim'] != A.OBS_DIM:
             raise RuntimeError('checkpoint OBS_DIM %d != agent OBS_DIM %d' % (ckpt['config']['obs_dim'], A.OBS_DIM))
     segment = args.segment or (ckpt['config']['segment'] if ckpt else 'mix')
@@ -272,7 +310,7 @@ def main_train(args):
         name = args.name or ((ckpt['config']['name'] + '-r') if ckpt else 'ppo')
         exp_id, exp_dir = new_exp_dir(machine, name)
         config = {
-            'exp_id': exp_id, 'name': exp_id.split('_', 2)[2], 'machine': machine,
+            'exp_id': exp_id, 'name': exp_id.split('_', 2)[2], 'machine': machine, 'agent': AGENT_DIR,
             'parent': ckpt['exp_id'] if ckpt else None, 'resumed_from': args.resume, 'pretrained': args.pretrained,
             'segment': segment, 'seed': args.seed, 'total_updates': n_updates_total, 'horizon': horizon,
             'hyperparameters': {k: globals()[k] for k in ('learning_rate', 'gamma', 'lmbda', 'eps_clip', 'K_epoch',
@@ -283,6 +321,9 @@ def main_train(args):
     ckpt_dir = os.path.join(exp_dir, 'checkpoints')
     with open(os.path.join(exp_dir, 'config.json'), 'w') as f:
         json.dump(config, f, indent=1)
+    snapshot_code(exp_dir, 'code' if not config.get('resumes') else 'code_resume%d' % len(config['resumes']))
+    log_f = open(os.path.join(exp_dir, 'train.log'), 'a', encoding='utf-8')
+    sys.stdout, sys.stderr = _Tee(sys.__stdout__, log_f), _Tee(sys.__stderr__, log_f)
     print('experiment:', exp_dir, '(parent: %s)' % config['parent'] if config.get('parent') else '')
 
     random.seed(args.seed)
@@ -405,7 +446,8 @@ def main_train(args):
             save_last(done_update)
         env.unwrapped.quit()
     print('checkpoints:', ckpt_dir)
-    print('to use a model for evaluation: python promote_model.py', exp_dir, '[best|last]')
+    print('to use a model for evaluation: python promote_model.py', exp_dir, '[best|last]',
+          '' if AGENT_DIR == 'agent' else '--agent ' + AGENT_DIR)
 
 
 if __name__ == '__main__':
@@ -422,6 +464,7 @@ if __name__ == '__main__':
     parser.add_argument('--horizon', type=int, default=None, help=f'steps per update, default {T_horizon}')
     parser.add_argument('--max-hours', type=float, default=None, help='stop cleanly after this many hours (lab PC time)')
     parser.add_argument('--machine', default=None, help='override machine_id of Final Project/.machine.json')
+    parser.add_argument('--agent', default='agent', help='agent folder: agent (variant A) | agent_camlidar (variant C)')
     args = parser.parse_args()
 
     main_train(args)

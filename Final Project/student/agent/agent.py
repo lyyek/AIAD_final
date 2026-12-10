@@ -16,6 +16,11 @@
 # the observation of your policy; train_rl.py trains on make_obs(sensors) too, so training and evaluation
 # see exactly the same observation.
 
+#
+# VARIANT A (baseline, this folder): 2D LiDAR + ego / route state, MLP actor-critic.
+# The camera + LiDAR variant (C) is the separate agent folder agent_camlidar/.
+
+import math
 import os
 
 import numpy as np
@@ -28,11 +33,11 @@ from torch.distributions import Normal
 # train_rl.py / train_il.py / collect_data.py / evaluate.py read SENSORS from here. With your own training
 # code, create the env with params['sensors'] = SENSORS so that training and evaluation use the same sensors.
 SENSORS = [
-    # front camera above the windshield, looking 5 deg down -> sensors['camera']: (120, 160, 3) uint8 RGB
-    {'name': 'camera', 'type': 'sensor.camera.rgb', 'x': 1.3, 'z': 2.3, 'pitch': -5,
-     'attributes': {'image_size_x': 160, 'image_size_y': 120, 'fov': 90}},
+    # the course's 2D LiDAR (mounted x 2.0 m, z 0.5 m) -> sensors['lidar']: (90,) ranges [m], -45..+45 deg, 200 = nothing
+    {'name': 'lidar', 'type': 'lidar_2d'},
     # examples (uncomment / change as you like):
-    # {'name': 'lidar', 'type': 'lidar_2d'},          # (90,) ranges [m], front -45..+45 deg, 1 deg bins, 200 = nothing
+    # {'name': 'camera', 'type': 'sensor.camera.rgb', 'x': 1.3, 'z': 2.3, 'pitch': -5,
+    #  'attributes': {'image_size_x': 160, 'image_size_y': 120, 'fov': 90}},       # (120, 160, 3) uint8 RGB
     # {'name': 'depth', 'type': 'sensor.camera.depth', 'x': 1.3, 'z': 2.3,
     #  'attributes': {'image_size_x': 160, 'image_size_y': 120}},                   # (120, 160) float32 distance [m]
     # {'name': 'semantic', 'type': 'sensor.camera.semantic_segmentation', 'x': 1.3, 'z': 2.3,
@@ -45,23 +50,25 @@ SENSORS = [
 MODEL_FILE = 'model.pth'
 
 
+LIDAR_MAX = 50.0            # [m] LiDAR ranges are clipped here (farther obstacles do not matter for the next step)
+
+
 def make_obs(sensors):
-    """Observation of the policy (state space).
-    TODO: design your own (e.g. a CNN on the image instead of flattening it). Default (14409):
+    """Observation of the policy (state space), variant A (99):
     ego information (9): speed, current steer, signed offset and heading error to the route,
-                         heading change of the route 10..50 m ahead (5)
-    front camera (14400): the RGB image at half resolution (60 x 80 x 3), scaled to 0..1, flattened"""
+                         heading change of the route 10..50 m ahead (5)   (same as the skeleton)
+    2D LiDAR (90):       ranges -45..+45 deg, clipped to LIDAR_MAX and scaled to 0..1 (1 = nothing within 50 m)"""
     ego = np.array([
         sensors['speed'],
         sensors['steer'],
         sensors['route_offset'],
         sensors['route_heading_error'],
     ], dtype=np.float32)
-    image = np.asarray(sensors['camera'], dtype=np.float32)[::2, ::2] / 255.0     # (60, 80, 3)
-    return np.concatenate([ego, sensors['route_preview'], image.ravel()]).astype(np.float32)
+    lidar = np.minimum(np.asarray(sensors['lidar'], dtype=np.float32), LIDAR_MAX) / LIDAR_MAX
+    return np.concatenate([ego, sensors['route_preview'], lidar]).astype(np.float32)
 
 
-OBS_DIM = 9 + 60 * 80 * 3   # must match make_obs()
+OBS_DIM = 9 + 90            # must match make_obs()
 
 
 class RunningMeanStd:
@@ -95,6 +102,8 @@ class RunningMeanStd:
 
 HIDDEN = 256            # width of the two hidden layers of the actor and of the critic
 LOG_STD_INIT = -0.7     # initial exploration std = exp(-0.7) ~ 0.5 for both action dims
+PEDAL_INIT = 0.3        # initial mean pedal (light throttle): with 0 the untrained policy brakes half of the time
+                        # and barely moves, so the first episodes would teach nothing about driving
 
 
 def _mlp(in_dim, out_dim, hidden, out_gain):
@@ -114,7 +123,9 @@ class ActorCritic(nn.Module):
 
     def __init__(self, obs_dim=OBS_DIM, hidden=HIDDEN):
         super().__init__()
-        self.actor = _mlp(obs_dim, 2, hidden, out_gain=0.01)    # small last layer: initial mean ~ 0
+        self.actor = _mlp(obs_dim, 2, hidden, out_gain=0.01)    # small last layer: initial mean ~ its bias
+        with torch.no_grad():
+            self.actor[-1].bias[0] = math.atanh(PEDAL_INIT)        # tanh(bias) = PEDAL_INIT at the start
         self.critic = _mlp(obs_dim, 1, hidden, out_gain=1.0)
         self.log_std = nn.Parameter(torch.full((2,), LOG_STD_INIT))
 
