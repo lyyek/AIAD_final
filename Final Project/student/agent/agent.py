@@ -1,0 +1,143 @@
+# Your submission: this folder (agent/) with agent.py, your model file(s) and any helper modules
+# (+ requirements.txt and check_result.json, written by make_submission.py right before you submit).
+# The official evaluation (evaluate.py) imports this file and uses only:
+#
+#   SENSORS                    the sensors mounted on your car (optional, default: the front camera below)
+#   Agent(folder)              load your model from `folder` (= this folder)
+#   Agent.reset()              called at the start of every run
+#   Agent.act(sensors)         -> action: [pedal, steering rate], each in [-1, 1]
+#                                 or a control dict {'throttle', 'steer', 'brake', ...} (gym_carla/envs/actions.py)
+#
+# Keep these names. Everything else (sensors, algorithm, network, libraries, training code) is up to you:
+# the PPO network below is only the starting point that matches train_rl.py.
+#
+# `sensors` is the dict built by CarlaEnv.sensors() (gym_carla/envs/carla_env.py): the ego's own state,
+# the reference route and the data of every sensor in SENSORS (sensors[name]). make_obs() turns it into
+# the observation of your policy; train_rl.py trains on make_obs(sensors) too, so training and evaluation
+# see exactly the same observation.
+
+import os
+
+import numpy as np
+import torch
+import torch.nn as nn
+from torch.distributions import Normal
+
+# Sensors on your car: any CARLA sensor, any number, position and settings (gym_carla/envs/sensors.py lists the
+# options and the data format of each type). Each entry appears as sensors[name] every step.
+# train_rl.py / train_il.py / collect_data.py / evaluate.py read SENSORS from here. With your own training
+# code, create the env with params['sensors'] = SENSORS so that training and evaluation use the same sensors.
+SENSORS = [
+    # front camera above the windshield, looking 5 deg down -> sensors['camera']: (120, 160, 3) uint8 RGB
+    {'name': 'camera', 'type': 'sensor.camera.rgb', 'x': 1.3, 'z': 2.3, 'pitch': -5,
+     'attributes': {'image_size_x': 160, 'image_size_y': 120, 'fov': 90}},
+    # examples (uncomment / change as you like):
+    # {'name': 'lidar', 'type': 'lidar_2d'},          # (90,) ranges [m], front -45..+45 deg, 1 deg bins, 200 = nothing
+    # {'name': 'depth', 'type': 'sensor.camera.depth', 'x': 1.3, 'z': 2.3,
+    #  'attributes': {'image_size_x': 160, 'image_size_y': 120}},                   # (120, 160) float32 distance [m]
+    # {'name': 'semantic', 'type': 'sensor.camera.semantic_segmentation', 'x': 1.3, 'z': 2.3,
+    #  'attributes': {'image_size_x': 160, 'image_size_y': 120}},                   # (120, 160) uint8 class id
+    # {'name': 'lidar3d', 'type': 'sensor.lidar.ray_cast', 'z': 1.8,
+    #  'attributes': {'channels': 32, 'range': 50, 'points_per_second': 200000}}, # (N, 4) x, y, z, intensity
+    # {'name': 'rear_camera', 'type': 'sensor.camera.rgb', 'x': -2.0, 'z': 1.5, 'yaw': 180,
+    #  'attributes': {'image_size_x': 160, 'image_size_y': 120}},                   # looking backward
+]
+MODEL_FILE = 'model.pth'
+
+
+def make_obs(sensors):
+    """Observation of the policy (state space).
+    TODO: design your own (e.g. a CNN on the image instead of flattening it). Default (14409):
+    ego information (9): speed, current steer, signed offset and heading error to the route,
+                         heading change of the route 10..50 m ahead (5)
+    front camera (14400): the RGB image at half resolution (60 x 80 x 3), scaled to 0..1, flattened"""
+    ego = np.array([
+        sensors['speed'],
+        sensors['steer'],
+        sensors['route_offset'],
+        sensors['route_heading_error'],
+    ], dtype=np.float32)
+    image = np.asarray(sensors['camera'], dtype=np.float32)[::2, ::2] / 255.0     # (60, 80, 3)
+    return np.concatenate([ego, sensors['route_preview'], image.ravel()]).astype(np.float32)
+
+
+OBS_DIM = 9 + 60 * 80 * 3   # must match make_obs()
+
+
+class RunningMeanStd:
+    """Running mean / std of observations (Welford), used to normalize the state."""
+    def __init__(self, shape):
+        self.mean = np.zeros(shape, dtype=np.float64)
+        self.var = np.ones(shape, dtype=np.float64)
+        self.count = 1e-4
+
+    def update(self, x):
+        x = np.asarray(x, dtype=np.float64).reshape(-1, self.mean.shape[0])
+        batch_mean, batch_var, batch_count = x.mean(0), x.var(0), x.shape[0]
+        delta = batch_mean - self.mean
+        tot = self.count + batch_count
+        self.mean = self.mean + delta * batch_count / tot
+        m2 = self.var * self.count + batch_var * batch_count + delta**2 * self.count * batch_count / tot
+        self.var = m2 / tot
+        self.count = tot
+
+    def normalize(self, x):
+        # variance floor: a feature that never changed in the data so far (e.g. a far LiDAR beam always at 200 m)
+        # must not explode to +-10 the first time it changes
+        return np.clip((x - self.mean) / np.sqrt(np.maximum(self.var, 1e-2)), -10, 10).astype(np.float32)
+
+    def state_dict(self):
+        return {'mean': self.mean, 'var': self.var, 'count': self.count}
+
+    def load_state_dict(self, d):
+        self.mean, self.var, self.count = d['mean'], d['var'], d['count']
+
+
+class ActorCritic(nn.Module):
+    def __init__(self, obs_dim=OBS_DIM):
+        super().__init__()
+        # TODO: Implement the actor (Gaussian policy) and the critic (value function)
+        #  - input:  x, a float tensor of shape (batch, obs_dim) (normalized make_obs())
+        #  - actor:  mean of the 2-dim action [pedal, steering rate] (keep it in [-1, 1])
+        #            + a standard deviation for exploration (std > 0)
+        #  - critic: one value per state
+        #  The network design (layers, sizes, CNN for the image ...) is up to you.
+
+    def pi(self, x):
+        # TODO: return torch.distributions.Normal(mean, std) over the 2-dim action, mean / std of shape (batch, 2)
+        #       (train_rl.py samples from it, Agent.act() below uses its .mean)
+        raise NotImplementedError
+
+    def v(self, x):
+        # TODO: return the state value V(s), shape (batch, 1)
+        raise NotImplementedError
+
+
+def save_checkpoint(net, obs_rms, path):
+    torch.save({'model': net.state_dict(), 'obs_rms': obs_rms.state_dict()}, path)
+
+
+class Agent:
+    """Used by the official evaluation. Change the inside freely, keep the method names.
+    If you replace the skeleton (own network, Stable-Baselines3, ...):
+      __init__  load every file from `folder` with os.path.join(folder, ...): only agent/ is submitted
+      reset     clear what one run keeps (frame stack, RNN state ...)
+      act       the policy decides; act() may only turn its output into an action (scaling, clipping,
+                a table for discrete actions), no hand-written driving rules or controllers (PID ...)"""
+
+    def __init__(self, folder):
+        ckpt = torch.load(os.path.join(folder, MODEL_FILE), map_location='cpu', weights_only=False)
+        self.net = ActorCritic()
+        self.net.load_state_dict(ckpt['model'])
+        self.net.eval()
+        self.obs_rms = RunningMeanStd(OBS_DIM)
+        self.obs_rms.load_state_dict(ckpt['obs_rms'])
+
+    def reset(self):
+        pass   # e.g. clear a frame stack / RNN state
+
+    def act(self, sensors):
+        s = self.obs_rms.normalize(make_obs(sensors))
+        with torch.no_grad():
+            a = self.net.pi(torch.from_numpy(s).float().unsqueeze(0)).mean   # deterministic action
+        return a[0].numpy()
