@@ -93,24 +93,38 @@ class RunningMeanStd:
         self.mean, self.var, self.count = d['mean'], d['var'], d['count']
 
 
+HIDDEN = 256            # width of the two hidden layers of the actor and of the critic
+LOG_STD_INIT = -0.7     # initial exploration std = exp(-0.7) ~ 0.5 for both action dims
+
+
+def _mlp(in_dim, out_dim, hidden, out_gain):
+    """2 hidden layers (tanh), orthogonal init (the usual PPO initialization)."""
+    layers = [nn.Linear(in_dim, hidden), nn.Tanh(), nn.Linear(hidden, hidden), nn.Tanh(), nn.Linear(hidden, out_dim)]
+    for layer in layers:
+        if isinstance(layer, nn.Linear):
+            nn.init.orthogonal_(layer.weight, gain=np.sqrt(2) if layer is not layers[-1] else out_gain)
+            nn.init.zeros_(layer.bias)
+    return nn.Sequential(*layers)
+
+
 class ActorCritic(nn.Module):
-    def __init__(self, obs_dim=OBS_DIM):
+    """Baseline PPO network: separate MLPs for the actor and the critic on the normalized make_obs() vector.
+    Actor: Gaussian policy, mean squashed by tanh into [-1, 1], state-independent std (learned log_std).
+    Separate networks (no shared trunk) keep the value loss from disturbing the policy features."""
+
+    def __init__(self, obs_dim=OBS_DIM, hidden=HIDDEN):
         super().__init__()
-        # TODO: Implement the actor (Gaussian policy) and the critic (value function)
-        #  - input:  x, a float tensor of shape (batch, obs_dim) (normalized make_obs())
-        #  - actor:  mean of the 2-dim action [pedal, steering rate] (keep it in [-1, 1])
-        #            + a standard deviation for exploration (std > 0)
-        #  - critic: one value per state
-        #  The network design (layers, sizes, CNN for the image ...) is up to you.
+        self.actor = _mlp(obs_dim, 2, hidden, out_gain=0.01)    # small last layer: initial mean ~ 0
+        self.critic = _mlp(obs_dim, 1, hidden, out_gain=1.0)
+        self.log_std = nn.Parameter(torch.full((2,), LOG_STD_INIT))
 
     def pi(self, x):
-        # TODO: return torch.distributions.Normal(mean, std) over the 2-dim action, mean / std of shape (batch, 2)
-        #       (train_rl.py samples from it, Agent.act() below uses its .mean)
-        raise NotImplementedError
+        mean = torch.tanh(self.actor(x))                          # (batch, 2) in [-1, 1]
+        std = self.log_std.clamp(-5.0, 1.0).exp().expand_as(mean)
+        return Normal(mean, std)
 
     def v(self, x):
-        # TODO: return the state value V(s), shape (batch, 1)
-        raise NotImplementedError
+        return self.critic(x)                                     # (batch, 1)
 
 
 def save_checkpoint(net, obs_rms, path):

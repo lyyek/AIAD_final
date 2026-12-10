@@ -56,7 +56,7 @@ pip freeze > "../env/freeze_<machine_id>.txt"
 
 ## 4. 실험·모델·체크포인트 관리
 
-### 4.1 실험 폴더 (설계 — 학습 코드에 아직 미구현)
+### 4.1 실험 폴더 (`train_rl.py`에 구현됨, 2026-12-10)
 
 ```
 student/experiments/<ID>/            ID = YYYYMMDD-HHMM_<machine>_<name>   예: 20261211-1400_lab_ppo-base
@@ -72,7 +72,7 @@ student/experiments/<ID>/            ID = YYYYMMDD-HHMM_<machine>_<name>   예: 
 
 `.gitignore`가 이미 이 구조에 맞춰져 있다 (`*.pth`, `experiments/*/checkpoints/`, `tb/`, `*.log` 제외).
 
-### 4.2 학습 재개용 체크포인트 형식 (설계)
+### 4.2 학습 재개용 체크포인트 형식 (구현됨. `eval/`, `notes.md`, `checkpoints.sha256`은 수동 작성)
 
 `checkpoints/last.pth` (N update마다, 임시 파일에 쓴 뒤 `os.replace`로 교체 → 저장 중 중단돼도 이전 파일이 남음):
 
@@ -88,7 +88,9 @@ student/experiments/<ID>/            ID = YYYYMMDD-HHMM_<machine>_<name>   예: 
 - 재개: `--resume experiments/<ID>` (같은 PC) → 같은 폴더에서 이어서 학습. 환경은 새 episode로 시작한다.
 - **다른 PC에서 재개**: 새 ID(`..._lab_<name>-r1`)를 만들고 `config.json`의 `parent`에 원래 ID를 적은 뒤 `last.pth`를 가져와 시작한다. 원래 PC의 폴더는 건드리지 않는다.
 - `agent/model.pth`(제출 모델)는 학습이 자동으로 덮어쓰지 않고, 평가로 고른 체크포인트를 명시적으로 복사(promote)할 때만 바꾼다. 제출 모델에는 `model`, `obs_rms`만 넣는다 (optimizer 제외 → 용량 절감).
-- 현재 스켈레톤 `train_rl.py`는 위 기능이 없고 실행할 때마다 `agent/model.pth`, `models/ppo_*.pth`를 덮어쓴다. 구현 전까지는 학습 전에 기존 모델을 백업한다.
+- 제출 모델 교체: `python promote_model.py experiments/<ID> [best|last|update_<n>]` (기존 `agent/model.pth`는 `models/agent_backup_<시각>.pth`로 백업).
+- 저장 시점: `last.pth`는 매 update(중단 시 최대 1 rollout 손실), `best.pth`는 최근 10 에피소드 평균 return이 갱신될 때, `update_<n>.pth`는 10 update마다.
+- 연구실 PC: `--max-hours 4.5`처럼 지정하면 그 시간이 지난 update 직후 저장하고 종료한다.
 
 ### 4.3 PC 간 체크포인트 이동
 

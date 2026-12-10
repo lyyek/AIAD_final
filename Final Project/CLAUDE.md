@@ -44,7 +44,7 @@ CARLA 0.9.16 기반 강화학습 end-to-end 자율주행 과제(Town05 고정 �
 
 - 학습 실행(`train_rl.py`, `train_il.py`, 수 분 이상 걸리는 모든 작업), 데이터 수집
 - 패키지 설치·삭제·업그레이드, conda 환경 생성·변경
-- 모델·체크포인트·로그·데이터 삭제 또는 덮어쓰기 (`train_rl.py`는 실행 시 `agent/model.pth`를 덮어쓴다 → 실행 전 백업 확인)
+- 모델·체크포인트·로그·데이터 삭제 또는 덮어쓰기 (`agent/model.pth`는 `promote_model.py`로만 교체하며, 기존 파일은 자동 백업된다)
 - RELEASE 등급 파일 수정, git 히스토리 변경(`reset --hard`, `rebase`, force push 금지), 원격 push
 
 ## 4. 코드 작업 원칙

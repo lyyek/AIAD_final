@@ -94,10 +94,9 @@ def split(episodes, seed):
 # ---- training -----------------------------------------------------------------------------------
 def compute_loss(net, s, a):
     """s: normalized observations (B, obs_dim), a: recorded actions (B, 2) of the human driver."""
-    # TODO: Implement the imitation learning loss
-    #  - make the policy of `net` (net.pi(s), see agent/agent.py) reproduce the recorded actions a
-    #  - return a scalar tensor
-    raise NotImplementedError
+    # Behaviour cloning: mean squared error between the policy mean (the deterministic action Agent.act() uses)
+    # and the recorded action. The std is left to RL (it is the exploration noise of train_rl.py).
+    return ((net.pi(s).mean - a) ** 2).sum(1).mean()
 
 
 def main(args):

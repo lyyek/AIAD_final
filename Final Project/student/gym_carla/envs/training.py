@@ -13,12 +13,21 @@
 
 TRAIN_STALL_SECONDS = 40.0        # less than 5 m of progress in 40 s ends the episode
 
+# Baseline reward weights (tune them in experiments; record changes in EXPERIMENTS.md)
+W_PROGRESS = 1.0      # per metre of route progress this step (~0 .. 1.5 m per 0.1 s step)
+W_LANE = 5.0          # per lane-departure event (the evaluation counts 1 after 1 s outside, +1 every 3 s)
+W_STEER = 0.1         # per unit of steering change this step (|steer_rate| <= 1.555): discourages zig-zag
+
 
 def get_reward(env, steer_rate):
-    """Reward of this step (steer_rate: steering change of this step)."""
-    reward = 0.0
-    # TODO: Define your reward function here, e.g. reward += 1.0 * (env.s - env.prev_s)
+    """Reward of this step (steer_rate: steering change of this step).
+    Baseline: dense route progress (drives the car forward along the route), a penalty for lane departures
+    (the evaluation's lane infraction) and a small smoothness penalty. Collisions / stalls / leaving the route
+    are punished once, at the end of the episode, in is_terminal() below."""
     progress = env.s - env.prev_s
+    reward = W_PROGRESS * progress
+    reward -= W_STEER * abs(steer_rate)
+    reward -= W_LANE * env.new_events.count('lane_departure')
     return reward
 
 
