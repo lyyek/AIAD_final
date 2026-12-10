@@ -1,0 +1,157 @@
+#!/usr/bin/env python
+# AX.50021 / MO.50102 Final Project (student skeleton): imitation learning (optional)
+#
+# Trains the network of agent/agent.py (ActorCritic) on the driving data recorded with collect_data.py and
+# saves it to agent/model.pth in the same format as train_rl.py. The result can be evaluated directly
+# (python evaluate.py) and used as the starting point of reinforcement learning (python train_rl.py --pretrained ...).
+# Imitation learning is optional, but the final model must be trained with reinforcement learning as well.
+#
+# usage:
+#   python train_il.py --data data                    # all episodes under data/ (searched recursively)
+#   python train_il.py --data data --rebuild-obs 1    # recompute obs with the current make_obs() from the
+#                                                     # saved sensors (after you changed make_obs)
+#   python train_rl.py --pretrained agent/model.pth  # then continue with reinforcement learning
+
+import os
+import glob
+import argparse
+
+import numpy as np
+import torch
+import torch.optim as optim
+
+from evaluate import load_agent_module
+
+A = load_agent_module('agent')   # agent/agent.py: make_obs, ActorCritic, RunningMeanStd, save_checkpoint
+
+# Hyperparameters
+learning_rate = 1e-3
+batch_size    = 256
+epochs        = 50
+val_ratio     = 0.1         # part of the episodes kept for validation
+
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+
+# ---- data ---------------------------------------------------------------------------------------
+def load_step(npz_path, t):
+    """Sensors of step t saved in episode_<n>/<t>.npz by collect_data.py (cameras, 3D LiDARs, ...; {} if none)."""
+    p = os.path.join(npz_path[:-len('.npz')], '%06d.npz' % t)
+    if not os.path.exists(p):
+        return {}
+    with np.load(p, allow_pickle=True) as d:
+        out = {}
+        for k in d.files:
+            v = d[k]
+            if v.dtype == object:                                  # event sensors (list of dicts) / None
+                v = v.item() if v.ndim == 0 else v.tolist()
+            out[k] = v
+        return out
+
+
+def rebuild_obs(npz_path, d):
+    """make_obs() applied to the saved sensors of every step (as the env gave them to make_obs)."""
+    keys = [k for k in d.files if k.startswith('sensor_')]
+    if not keys:
+        raise RuntimeError('%s has no sensor_* data (recorded with an old collect_data.py?)' % npz_path)
+    arrays = {k[len('sensor_'):]: d[k] for k in keys}        # load every array once (npz decompresses on access)
+    obs = []
+    for t in range(len(d['action'])):
+        sensors = {k: (v[t].item() if v[t].ndim == 0 else v[t]) for k, v in arrays.items()}
+        sensors.update(load_step(npz_path, t))
+        obs.append(np.asarray(A.make_obs(sensors), dtype=np.float32))
+    return np.stack(obs)
+
+
+def load_episodes(data_dir, rebuild):
+    """-> list of (obs (T, obs_dim), action (T, 2)), one per recorded episode."""
+    paths = sorted(glob.glob(os.path.join(data_dir, '**', 'episode_*.npz'), recursive=True))
+    if not paths:
+        raise RuntimeError('no episode_*.npz under %s (record data with collect_data.py first)' % data_dir)
+    episodes = []
+    for p in paths:
+        with np.load(p) as d:
+            obs = rebuild_obs(p, d) if rebuild else d['obs'].astype(np.float32)
+            act = d['action'].astype(np.float32)
+        if obs.shape[1] != A.OBS_DIM:
+            raise RuntimeError('%s: obs has %d dims but OBS_DIM is %d (use --rebuild-obs 1)'
+                               % (p, obs.shape[1], A.OBS_DIM))
+        episodes.append((obs, act))
+    print('loaded %d episodes, %d steps' % (len(episodes), sum(len(e[1]) for e in episodes)))
+    return episodes
+
+
+def split(episodes, seed):
+    """Split by episode (steps of one episode are very similar, so a random step split would leak)."""
+    idx = np.random.RandomState(seed).permutation(len(episodes))
+    n_val = max(1, int(round(len(episodes) * val_ratio))) if len(episodes) > 1 else 0
+    pick = lambda ids: (np.concatenate([episodes[i][0] for i in ids]), np.concatenate([episodes[i][1] for i in ids]))
+    train = pick(idx[n_val:])
+    val = pick(idx[:n_val]) if n_val else None
+    return train, val
+
+
+# ---- training -----------------------------------------------------------------------------------
+def compute_loss(net, s, a):
+    """s: normalized observations (B, obs_dim), a: recorded actions (B, 2) of the human driver."""
+    # TODO: Implement the imitation learning loss
+    #  - make the policy of `net` (net.pi(s), see agent/agent.py) reproduce the recorded actions a
+    #  - return a scalar tensor
+    raise NotImplementedError
+
+
+def main(args):
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+
+    episodes = load_episodes(args.data, bool(args.rebuild_obs))
+    (s_train, a_train), val = split(episodes, args.seed)
+
+    obs_rms = A.RunningMeanStd(A.OBS_DIM)          # normalization of the observation, saved with the model
+    obs_rms.update(s_train)
+    to_t = lambda x: torch.tensor(x, dtype=torch.float, device=device)
+    s_train, a_train = to_t(obs_rms.normalize(s_train)), to_t(a_train)
+    if val is not None:
+        s_val, a_val = to_t(obs_rms.normalize(val[0])), to_t(val[1])
+
+    net = A.ActorCritic(A.OBS_DIM).to(device)
+    if not list(net.parameters()):
+        raise NotImplementedError('the network has no layers yet: implement ActorCritic in agent/agent.py (TODO)')
+    optimizer = optim.Adam(net.parameters(), lr=learning_rate)
+    best = float('inf')
+    for epoch in range(1, epochs + 1):
+        net.train()
+        perm = torch.randperm(len(s_train), device=device)
+        losses = []
+        for i in range(0, len(perm), batch_size):
+            b = perm[i:i + batch_size]
+            loss = compute_loss(net, s_train[b], a_train[b])
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+            losses.append(loss.item())
+
+        net.eval()
+        msg = 'epoch {:4d} | train loss {:.4f}'.format(epoch, np.mean(losses))
+        score = np.mean(losses)
+        if val is not None:
+            with torch.no_grad():
+                score = compute_loss(net, s_val, a_val).item()
+            msg += ' | val loss {:.4f}'.format(score)
+        if score < best:
+            best = score
+            net.cpu()
+            A.save_checkpoint(net, obs_rms, args.out)   # same format as train_rl.py: evaluate.py / train_rl.py --pretrained
+            net.to(device)
+            msg += '  -> saved'
+        print(msg)
+    print('best model: %s' % args.out)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--data', default='data', help='folder with the episodes of collect_data.py')
+    parser.add_argument('--rebuild-obs', type=int, default=0, help='1: obs = make_obs(saved sensors)')
+    parser.add_argument('--out', default=os.path.join('agent', A.MODEL_FILE))
+    parser.add_argument('--seed', type=int, default=42)
+    main(parser.parse_args())

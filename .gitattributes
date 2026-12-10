@@ -1,0 +1,4 @@
+# Never convert line endings (core.autocrlf=true on Windows would turn LF into CRLF at checkout).
+# The release files are verified byte-for-byte by student/grading/MANIFEST.json (sha256):
+# a CRLF checkout on another PC would make make_submission.py report "modified release files".
+* -text

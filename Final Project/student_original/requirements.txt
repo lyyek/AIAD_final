@@ -1,0 +1,18 @@
+# Recommended environment (tested by the TAs).
+# Required: CARLA 0.9.16 (server + this Python API) and Python 3.12 - the grading uses them.
+# Everything else is up to you (other versions, other packages): right before you submit, make_submission.py
+# writes the packages and versions your agent really uses into agent/requirements.txt, and the TAs install those.
+#
+#   pip install -r requirements.txt
+# For a GPU on Windows, install torch first with the command from https://pytorch.org (same version).
+carla==0.9.16
+torch==2.14.1
+numpy==1.26.4
+gym==0.25.2
+pygame==2.6.1
+# used by the course scenarios
+py_trees==0.8.3
+networkx==3.4.2
+shapely==2.0.7
+six==1.17.0
+ephem==4.2.1

@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='utf-8'?>
+<routes>
+  <route id="0" town="Town05">
+    <weathers>
+      <weather route_percentage="0" cloudiness="10.0" precipitation="0.0" precipitation_deposits="0.0" wind_intensity="5.0" sun_azimuth_angle="200.0" sun_altitude_angle="55.0" fog_density="0.0" wetness="0.0" />
+    </weathers>
+    <waypoints>
+      <position x="27.41" y="-130.02" z="0.00" />
+      <position x="206.20" y="-100.05" z="0.00" />
+      <position x="-150.23" y="-207.14" z="10.02" />
+    </waypoints>
+    <scenarios>
+      <scenario name="S1_Pedestrians" type="PedestrianCrossing">
+        <trigger_point x="30.77" y="-124.62" z="0.00" yaw="91.5" />
+      </scenario>
+      <scenario name="S2_HighwayTraffic" type="SlowTraffic">
+        <trigger_point x="204.70" y="118.86" z="0.00" yaw="-79.3" />
+      </scenario>
+      <scenario name="S3_LaneClosures" type="LaneClosures">
+        <trigger_point x="0.07" y="-207.45" z="0.22" yaw="179.8" />
+      </scenario>
+    </scenarios>
+  </route>
+</routes>

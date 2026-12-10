@@ -1,0 +1,11 @@
+{
+  "_comment": "Copy to .machine.json (same folder, git-ignored) on each PC and fill in. Absolute paths live ONLY here.",
+  "machine_id": "local",
+  "description": "i9-13900K / RTX 2080 Ti 11GB / RAM 32GB",
+  "python": "C:/Users/<you>/miniconda3/envs/carla/python.exe",
+  "conda_env": "carla",
+  "carla_root": "C:/CARLA_0.9.16",
+  "carla_port": 2000,
+  "daily_hours": null,
+  "artifact_dir": "<shared folder for checkpoints, e.g. Google Drive/AIAD_final_artifacts>"
+}

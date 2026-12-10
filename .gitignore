@@ -1,0 +1,30 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# ---- Per-machine config (absolute paths live only here) ----
+Final Project/.machine.json
+.claude/settings.local.json
+**/.claude/settings.local.json
+
+# ---- Large / machine-specific training artifacts (moved between PCs by hand, see docs/multi_pc_workflow.md) ----
+# Model weights and checkpoints: never in git (size, and to avoid one PC overwriting another's model)
+*.pth
+*.pt
+*.ckpt
+# skeleton output folders (relative to student/)
+Final Project/student/models/
+Final Project/student/data/
+Final Project/student/wandb/
+Final Project/student/submission/
+Final Project/student/make_submission.log
+# per-experiment folders: keep config / notes / metrics / eval summaries, ignore weights and raw logs
+Final Project/student/experiments/*/checkpoints/
+Final Project/student/experiments/*/tb/
+Final Project/student/experiments/*/*.log
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+desktop.ini
