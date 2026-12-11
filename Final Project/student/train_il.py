@@ -10,10 +10,18 @@
 #   python train_il.py --data data                    # all episodes under data/ (searched recursively)
 #   python train_il.py --data data --rebuild-obs 1    # recompute obs with the current make_obs() from the
 #                                                     # saved sensors (after you changed make_obs)
-#   python train_rl.py --pretrained agent/model.pth  # then continue with reinforcement learning
+#   python train_il.py --agent agent_camlidar_steer --data data --name il-csteer
+#   python train_rl.py --agent agent_camlidar_steer --pretrained experiments/<IL ID>/model.pth --name ...
+#
+# --agent picks the agent folder (network, make_obs, action format). The output goes to a new experiment folder
+# experiments/<YYYYMMDD-HHMM>_<machine>_<name>/ (model.pth + config.json), so no agent's model.pth is overwritten;
+# put it into the agent folder with promote_model.py. Action labels follow the agent's ACTION_MODE:
+# [pedal, steering rate] (recorded 'action') or [pedal, steering angle] (recorded 'action'[:, 0] and 'steer').
 
 import os
 import glob
+import json
+import time
 import argparse
 
 import numpy as np
@@ -22,7 +30,18 @@ import torch.optim as optim
 
 from evaluate import load_agent_module
 
-A = load_agent_module('agent')   # agent/agent.py: make_obs, ActorCritic, RunningMeanStd, save_checkpoint
+
+def _agent_dir():
+    """--agent is read before everything else: the agent module defines the network and the observation."""
+    p = argparse.ArgumentParser(add_help=False)
+    p.add_argument('--agent', default='agent')
+    return p.parse_known_args()[0].agent
+
+
+AGENT_DIR = _agent_dir()
+A = load_agent_module(AGENT_DIR)   # <agent>/agent.py: make_obs, ActorCritic, RunningMeanStd, save_checkpoint
+ACTION_MODE = getattr(A, 'ACTION_MODE', 'pedal_steer_rate')
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 # Hyperparameters
 learning_rate = 1e-3
@@ -73,6 +92,8 @@ def load_episodes(data_dir, rebuild):
         with np.load(p) as d:
             obs = rebuild_obs(p, d) if rebuild else d['obs'].astype(np.float32)
             act = d['action'].astype(np.float32)
+            if ACTION_MODE == 'pedal_steer_angle':          # label = [pedal, steering angle the driver set]
+                act = np.stack([act[:, 0], d['steer'].astype(np.float32)], axis=1)
         if obs.shape[1] != A.OBS_DIM:
             raise RuntimeError('%s: obs has %d dims but OBS_DIM is %d (use --rebuild-obs 1)'
                                % (p, obs.shape[1], A.OBS_DIM))
@@ -99,9 +120,28 @@ def compute_loss(net, s, a):
     return ((net.pi(s).mean - a) ** 2).sum(1).mean()
 
 
+def machine_id():
+    """machine_id of Final Project/.machine.json (as train_rl.py), 'unknown' without it."""
+    try:
+        with open(os.path.join(HERE, '..', '.machine.json'), encoding='utf-8') as f:
+            return json.load(f).get('machine_id') or 'unknown'
+    except (OSError, ValueError):
+        return 'unknown'
+
+
 def main(args):
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)
+
+    if args.out is None:                           # new experiment folder, as train_rl.py
+        exp_id = '{}_{}_{}'.format(time.strftime('%Y%m%d-%H%M'), machine_id(), args.name)
+        exp_dir = os.path.join('experiments', exp_id)
+        if os.path.exists(exp_dir):
+            raise FileExistsError(exp_dir + ' already exists: wait a minute or use another --name')
+        os.makedirs(exp_dir)
+        args.out = os.path.join(exp_dir, A.MODEL_FILE)
+    os.makedirs(os.path.dirname(args.out) or '.', exist_ok=True)
+    print('agent: %s | action: %s | out: %s' % (AGENT_DIR, ACTION_MODE, args.out))
 
     episodes = load_episodes(args.data, bool(args.rebuild_obs))
     (s_train, a_train), val = split(episodes, args.seed)
@@ -145,12 +185,19 @@ def main(args):
             msg += '  -> saved'
         print(msg)
     print('best model: %s' % args.out)
+    with open(os.path.join(os.path.dirname(args.out) or '.', 'il_config.json'), 'w') as f:
+        json.dump({'agent': AGENT_DIR, 'action': ACTION_MODE, 'data': args.data, 'rebuild_obs': args.rebuild_obs,
+                   'episodes': len(episodes), 'steps': int(sum(len(e[1]) for e in episodes)),
+                   'epochs': epochs, 'learning_rate': learning_rate, 'batch_size': batch_size, 'seed': args.seed,
+                   'best_loss': best, 'model': args.out, 'finished': time.strftime('%Y-%m-%d %H:%M:%S')}, f, indent=1)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--data', default='data', help='folder with the episodes of collect_data.py')
     parser.add_argument('--rebuild-obs', type=int, default=0, help='1: obs = make_obs(saved sensors)')
-    parser.add_argument('--out', default=os.path.join('agent', A.MODEL_FILE))
+    parser.add_argument('--agent', default='agent', help='agent folder (network, make_obs, action format)')
+    parser.add_argument('--name', default='il', help='experiment name (folder experiments/<time>_<machine>_<name>)')
+    parser.add_argument('--out', default=None, help='model file (default: <new experiment folder>/model.pth)')
     parser.add_argument('--seed', type=int, default=42)
     main(parser.parse_args())

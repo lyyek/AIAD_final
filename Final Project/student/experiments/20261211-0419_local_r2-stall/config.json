@@ -1,0 +1,48 @@
+{
+ "exp_id": "20261211-0419_local_r2-stall",
+ "name": "r2-stall",
+ "machine": "local",
+ "agent": "agent",
+ "parent": null,
+ "resumed_from": null,
+ "pretrained": null,
+ "segment": "mix",
+ "reward": "stall",
+ "action": "pedal_steer_rate",
+ "seed": 42,
+ "total_updates": 50,
+ "horizon": 2048,
+ "hyperparameters": {
+  "learning_rate": 0.0003,
+  "gamma": 0.99,
+  "lmbda": 0.95,
+  "eps_clip": 0.2,
+  "K_epoch": 10,
+  "minibatch_size": 256,
+  "vf_coef": 0.5,
+  "ent_coef": 0.0,
+  "max_grad_norm": 0.5,
+  "reward_scale": 0.1,
+  "target_kl": null
+ },
+ "obs_dim": 99,
+ "sensors": [
+  {
+   "name": "lidar",
+   "type": "lidar_2d"
+  }
+ ],
+ "run": {
+  "started": "2026-12-11 04:19:01",
+  "machine": "local",
+  "git": {
+   "commit": "e090b0c",
+   "dirty": true
+  },
+  "command": "train_rl.py --agent agent --reward stall --name r2-stall --segment mix --render 0 --total-updates 50 --seed 42",
+  "python": "3.12.16",
+  "torch": "2.14.1+cu126",
+  "device": "cuda"
+ },
+ "max_hours": null
+}

@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CARLA RL training</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d; --muted: #9c9c9c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --muted: #6b6b6b;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); }
+.viz-root { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text-primary);
+  background: var(--page); min-height: 100vh; padding: 20px 24px 40px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0; }
+h2 { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
+.sub { color: var(--text-secondary); font-size: 13px; }
+header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-bottom: 16px;
+  padding: 10px 14px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; }
+.controls label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex: none; }
+.tag { color: var(--text-secondary); font-size: 12px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+.runs { display: grid; gap: 12px; }
+.run-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; font-size: 14px; }
+.run-head b { font-weight: 600; }
+.status { font-size: 12px; display: inline-flex; align-items: center; gap: 5px; color: var(--text-secondary); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px 16px; }
+.tile .label { font-size: 12px; color: var(--text-secondary); }
+.tile .value { font-size: 20px; font-weight: 600; margin-top: 2px; white-space: nowrap; }
+.bar { height: 4px; background: var(--grid); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+.bar > div { height: 100%; border-radius: 2px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 16px; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 8px; padding: 7px 9px; font-size: 12px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.12);
+  white-space: nowrap; display: none; z-index: 5; color: var(--text-primary); }
+.tip .k { color: var(--text-secondary); }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { color: var(--text-secondary); font-weight: 500; }
+th:first-child, td:first-child { text-align: left; }
+pre { margin: 6px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--text-secondary); white-space: pre-wrap;
+  max-height: 220px; overflow: auto; }
+details summary { cursor: pointer; font-size: 13px; color: var(--text-secondary); }
+.empty { color: var(--text-secondary); font-size: 13px; padding: 20px 0; }
+.note { color: var(--text-secondary); font-size: 12px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <header>
+    <h1>CARLA RL training</h1>
+    <span class="sub" id="updated">loading…</span>
+  </header>
+  <div class="controls" id="controls"></div>
+  <div id="content"><div class="empty">No experiments yet (student/experiments/ is empty).</div></div>
+</div>
+<script>
+const REFRESH_S = 15;
+const SLOTS = 8;
+const COURSE_REFS = [{y: 240, label: 'Section 1 end'}, {y: 965, label: 'Section 2 end'}, {y: 1185, label: 'Goal'}];
+const REASONS = ['goal', 'collision', 'too_slow', 'route_deviation', 'time_over'];
+let DATA = null;
+const selected = new Set();
+let initialized = false;
+
+const css = v => getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(v).trim();
+const colorOf = (exps, id) => `var(--s${(exps.findIndex(e => e.id === id) % SLOTS) + 1})`;
+const compact = v => v == null ? '–' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + 'M'
+  : Math.abs(v) >= 1e4 ? (v / 1e3).toFixed(1) + 'K' : Math.round(v).toLocaleString();
+const fmt = (v, d = 1) => v == null || Number.isNaN(v) ? '–' : Number(v).toFixed(d);
+const dur = s => s == null ? '–' : s < 90 ? Math.round(s) + ' s' : s < 5400 ? Math.round(s / 60) + ' min'
+  : (s / 3600).toFixed(1) + ' h';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+function niceTicks(min, max, n = 5, minStep = 0) {
+  if (min === max) { const d = Math.abs(min) * 0.05 || 1; min -= d; max += d; }
+  const step0 = Math.max((max - min) / n, minStep), mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0);
+  const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step, out = [];
+  for (let v = lo; v <= hi + step / 2; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+
+function movingAvg(points, w) {
+  const out = []; let sum = 0;
+  points.forEach((p, i) => { sum += p[1]; if (i >= w) sum -= points[i - w][1];
+    out.push([p[0], sum / Math.min(i + 1, w), p[2]]); });
+  return out;
+}
+
+// series: [{id, color, label, line: [[x, y, meta]], dots: [[x, y, meta]]}]
+function chart(el, o) {
+  const W = Math.max(280, el.clientWidth), H = o.height || 240, m = {l: 52, r: o.refs ? 92 : 14, t: 10, b: 32};
+  const all = o.series.flatMap(s => [...(s.line || []), ...(s.dots || [])]).filter(p => p[1] != null);
+  if (!all.length) { el.innerHTML = `<div class="empty">${o.emptyText || 'no data yet'}</div>`; return; }
+  let xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  if (o.refs) ys = ys.concat(o.refs.map(r => r.y));
+  const xt = niceTicks(Math.min(...xs), Math.max(...xs), 5, o.xInt ? 1 : 0), yt = niceTicks(Math.min(...ys), Math.max(...ys), 4);
+  const x0 = xt[0], x1 = xt[xt.length - 1], y0 = yt[0], y1 = yt[yt.length - 1];
+  const ystep = yt.length > 1 ? yt[1] - yt[0] : 1;      // decimals follow the tick step, so ticks never repeat
+  const yDefault = v => ystep >= 1 ? compact(v) : v.toFixed(Math.min(6, Math.ceil(-Math.log10(ystep) - 1e-9)));
+  const X = v => m.l + (v - x0) / (x1 - x0 || 1) * (W - m.l - m.r);
+  const Y = v => H - m.b - (v - y0) / (y1 - y0 || 1) * (H - m.t - m.b);
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(o.title || '')}">`;
+  yt.forEach(v => { s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)" stroke-width="1"/>`
+    + `<text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${o.yFmt ? o.yFmt(v) : yDefault(v)}</text>`; });
+  xt.forEach(v => { s += `<text x="${X(v)}" y="${H - m.b + 16}" text-anchor="middle">${o.xFmt ? o.xFmt(v) : compact(v)}</text>`; });
+  s += `<line x1="${m.l}" x2="${W - m.r}" y1="${H - m.b}" y2="${H - m.b}" stroke="var(--axis)" stroke-width="1"/>`;
+  if (o.xLabel) s += `<text x="${W - m.r}" y="${H - 3}" text-anchor="end">${esc(o.xLabel)}</text>`;
+  (o.refs || []).forEach(r => { s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(r.y)}" y2="${Y(r.y)}" stroke="var(--axis)" stroke-width="1"/>`
+    + `<text x="${W - m.r + 6}" y="${Y(r.y) + 4}">${esc(r.label)}</text>`; });
+  o.series.forEach(se => {
+    (se.dots || []).forEach(p => { if (p[1] != null) s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3" fill="${se.color}" fill-opacity="${o.dotOpacity || 0.28}"/>`; });
+  });
+  o.series.forEach(se => {
+    const ln = (se.line || []).filter(p => p[1] != null);
+    if (ln.length > 1) s += `<polyline fill="none" stroke="${se.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${ln.map(p => X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join(' ')}"/>`;
+    if (ln.length) { const p = ln[ln.length - 1];
+      s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="${se.color}" stroke="var(--surface-1)" stroke-width="2"/>`; }
+  });
+  s += `<g class="hover"></g><rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/></svg><div class="tip"></div>`;
+  el.innerHTML = s;
+  const svg = el.querySelector('svg'), tip = el.querySelector('.tip'), hov = el.querySelector('.hover'), rect = el.querySelector('rect');
+  rect.addEventListener('mouseleave', () => { tip.style.display = 'none'; hov.innerHTML = ''; });
+  rect.addEventListener('mousemove', ev => {
+    const b = svg.getBoundingClientRect(), mx = ev.clientX - b.left, my = ev.clientY - b.top;
+    let html = '', marks = '';
+    if (o.hover === 'xy') {               // nearest single point (scatter)
+      let best = null, bd = 1e9;
+      o.series.forEach(se => [...(se.dots || []), ...(se.line || [])].forEach(p => { if (p[1] == null) return;
+        const d = Math.hypot(X(p[0]) - mx, Y(p[1]) - my); if (d < bd) { bd = d; best = [se, p]; } }));
+      if (!best || bd > 30) { tip.style.display = 'none'; hov.innerHTML = ''; return; }
+      const [se, p] = best;
+      marks = `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="5" fill="${se.color}" stroke="var(--surface-1)" stroke-width="2"/>`;
+      html = o.tip(se, p);
+    } else {                              // crosshair: nearest x in every series
+      const xv = x0 + (mx - m.l) / (W - m.l - m.r) * (x1 - x0);
+      const rows = [];
+      o.series.forEach(se => { const pts = (se.line || []).filter(p => p[1] != null); if (!pts.length) return;
+        let p = pts.reduce((a, c) => Math.abs(c[0] - xv) < Math.abs(a[0] - xv) ? c : a);
+        rows.push([se, p]);
+        marks += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="${se.color}" stroke="var(--surface-1)" stroke-width="2"/>`; });
+      if (!rows.length) return;
+      marks = `<line x1="${mx}" x2="${mx}" y1="${m.t}" y2="${H - m.b}" stroke="var(--axis)" stroke-width="1"/>` + marks;
+      html = rows.map(([se, p]) => o.tip(se, p)).join('<div style="height:4px"></div>');
+    }
+    hov.innerHTML = marks; tip.innerHTML = html; tip.style.display = 'block';
+    const tw = tip.offsetWidth; tip.style.left = Math.min(Math.max(0, mx + 14), W - tw) + 'px'; tip.style.top = Math.max(0, my - 10) + 'px';
+  });
+}
+
+function runStats(e) {
+  const mt = e.metrics, last = mt[mt.length - 1] || {}, tail = mt.slice(-10);
+  const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const secPer = mean(tail.map(r => (r.rollout_s || 0) + (r.update_s || 0)).filter(v => v > 0));
+  const roll = mean(tail.map(r => r.rollout_s).filter(v => v > 0));
+  const remaining = e.total_updates && last.update != null ? Math.max(0, e.total_updates - last.update) : null;
+  const running = e.last_write_age_s != null && e.last_write_age_s < 180;
+  const finished = remaining === 0;
+  return {last, running, finished, speed: roll && e.horizon ? e.horizon / roll : null,
+          eta: running && secPer && remaining != null ? secPer * remaining : null};
+}
+
+function renderControls() {
+  const exps = DATA.experiments;
+  document.getElementById('controls').innerHTML = exps.length ? exps.map(e => `
+    <label><input type="checkbox" data-id="${esc(e.id)}" ${selected.has(e.id) ? 'checked' : ''}>
+      <span class="swatch" style="background:${colorOf(exps, e.id)}"></span>${esc(e.id)}
+      <span class="tag">${esc(e.agent)} · ${esc(e.segment || '')}</span></label>`).join('')
+    + `<span class="note">Colour follows the experiment. Runs from the other PC appear after git pull.</span>`
+    : '<span class="sub">No experiments found.</span>';
+  document.querySelectorAll('#controls input').forEach(cb => cb.addEventListener('change', () => {
+    cb.checked ? selected.add(cb.dataset.id) : selected.delete(cb.dataset.id); render(); }));
+}
+
+function render() {
+  const exps = DATA.experiments, sel = exps.filter(e => selected.has(e.id));
+  const content = document.getElementById('content');
+  if (!sel.length) { content.innerHTML = '<div class="empty">Select an experiment above.</div>'; return; }
+  let h = '<div class="card runs">';
+  sel.forEach(e => {
+    const st = runStats(e), L = st.last, eps = e.episodes;
+    const status = st.finished ? ['var(--good)', '✓', 'Finished'] : st.running ? ['var(--good)', '●', 'Running']
+      : ['var(--muted)', '■', `Stopped (last write ${dur(e.last_write_age_s)} ago)`];
+    const pct = e.total_updates && L.update ? Math.min(100, 100 * L.update / e.total_updates) : 0;
+    h += `<div><div class="run-head"><span class="swatch" style="background:${colorOf(exps, e.id)}"></span><b>${esc(e.id)}</b>
+      <span class="tag">${esc(e.agent)} · ${esc(e.machine || '?')} · started ${esc(e.started || '?')}${e.parent ? ' · resumed from ' + esc(e.parent) : ''}</span>
+      <span class="status"><span style="color:${status[0]}">${status[1]}</span>${status[2]}</span></div>
+      <div class="tiles">
+        <div class="tile"><div class="label">Update</div><div class="value">${L.update ?? 0} / ${e.total_updates ?? '?'}</div>
+          <div class="bar"><div style="width:${pct}%;background:${colorOf(exps, e.id)}"></div></div></div>
+        <div class="tile"><div class="label">Env steps</div><div class="value">${compact(L.total_steps)}</div></div>
+        <div class="tile"><div class="label">Episodes</div><div class="value">${eps.length}</div></div>
+        <div class="tile"><div class="label">Avg return (10 ep)</div><div class="value">${fmt(L.avg_score10)}</div></div>
+        <div class="tile"><div class="label">Best avg return</div><div class="value">${fmt(L.best_avg)}</div></div>
+        <div class="tile"><div class="label">Speed</div><div class="value">${st.speed ? fmt(st.speed, 0) + ' steps/s' : '–'}</div></div>
+        <div class="tile"><div class="label">Elapsed (this process)</div><div class="value">${L.elapsed_h != null ? fmt(L.elapsed_h, 2) + ' h' : '–'}</div></div>
+        <div class="tile"><div class="label">Time left (est.)</div><div class="value">${dur(st.eta)}</div></div>
+      </div></div>`;
+  });
+  h += '</div>';
+  h += `<div class="grid2">
+    <div class="card"><h2>Episode return</h2><div class="sub">Dots: each episode · line: moving average of 10 episodes · x: env steps</div><div class="chart" id="c-ret"></div></div>
+    <div class="card"><h2>Where episodes end</h2><div class="sub">Route position (m) when each episode ended · starts: 0 m (S1, full), 470 m (S2), 970 m (S3) · S1 crosswalk ≈ 207 m, S2 traffic 545–965 m, S3 obstacles 1,050–1,140 m</div><div class="chart" id="c-route"></div></div>
+  </div>`;
+  h += `<div class="card"><h2>PPO health</h2><div class="sub">Per update. Watch for: std collapsing to ~0, approx KL &gt; 0.05, explained variance staying &lt; 0</div>
+    <div class="grid3" style="margin-top:10px">${['std', 'entropy', 'approx_kl', 'clip_frac', 'explained_var', 'value_loss']
+      .map(k => `<div><div class="sub" style="color:var(--text-primary);font-size:12.5px">${k}</div><div class="chart" id="c-${k}"></div></div>`).join('')}</div></div>`;
+  h += `<div class="grid2"><div class="card"><h2>End reasons (last 50 episodes)</h2>${reasonTable(sel)}</div>
+    <div class="card"><h2>Recent episodes</h2>${recentTable(sel)}</div></div>`;
+  h += `<div class="card"><h2>Console</h2>${sel.map(e => `<details ${sel.length === 1 ? 'open' : ''}><summary>${esc(e.id)} — train.log (last lines)</summary>
+    <pre>${esc(e.log.join('\n') || '(no train.log on this PC)')}</pre></details>`).join('')}</div>`;
+  content.innerHTML = h;
+
+  const series = (f) => sel.map(e => ({id: e.id, label: e.id, color: colorOf(exps, e.id), ...f(e)}));
+  const epTip = (se, p) => `<b>${esc(se.label)}</b><br><span class="k">episode</span> ${p[2].episode} · ${esc(p[2].segment)}<br>
+    <span class="k">return</span> ${fmt(p[2].score)} · <span class="k">route</span> ${fmt(p[2].route_s, 0)} m<br>
+    <span class="k">end</span> ${esc(p[2].end_reason)} · <span class="k">steps</span> ${compact(p[2].total_steps)}`;
+  chart(document.getElementById('c-ret'), {title: 'Episode return', xLabel: 'env steps', hover: 'xy', series: series(e => {
+    const pts = e.episodes.map(r => [r.total_steps, r.score, r]);
+    return {dots: pts, line: movingAvg(pts, 10)}; }),
+    tip: (se, p) => epTip(se, p)});
+  chart(document.getElementById('c-route'), {title: 'Route position at episode end', xLabel: 'env steps', hover: 'xy', refs: COURSE_REFS,
+    dotOpacity: 0.45, yFmt: v => compact(v) + ' m',
+    series: series(e => ({dots: e.episodes.map(r => [r.total_steps, r.route_s, r])})), tip: (se, p) => epTip(se, p)});
+  ['std', 'entropy', 'approx_kl', 'clip_frac', 'explained_var', 'value_loss'].forEach(k => {
+    chart(document.getElementById('c-' + k), {title: k, height: 150, xLabel: 'update', xInt: true, xFmt: v => Math.round(v),
+      series: series(e => ({line: e.metrics.map(r => [r.update, r[k], r])})),
+      tip: (se, p) => `<b>${esc(se.label)}</b><br><span class="k">update</span> ${p[0]} · <span class="k">${k}</span> ${fmt(p[1], 4)}`});
+  });
+}
+
+function reasonTable(sel) {
+  let t = `<table><thead><tr><th>Experiment</th>${REASONS.map(r => `<th>${r}</th>`).join('')}<th>n</th></tr></thead><tbody>`;
+  sel.forEach(e => { const last = e.episodes.slice(-50), n = last.length;
+    t += `<tr><td>${esc(e.id)}</td>${REASONS.map(r => { const c = last.filter(x => x.end_reason === r).length;
+      return `<td>${c}${n ? ` <span class="tag">(${Math.round(100 * c / n)}%)</span>` : ''}</td>`; }).join('')}<td>${n}</td></tr>`; });
+  return t + '</tbody></table><div class="note">goal = reached the segment end · too_slow = &lt; 5 m progress in 40 s · time_over = segment time limit</div>';
+}
+
+function recentTable(sel) {
+  const rows = sel.flatMap(e => e.episodes.slice(-12).map(r => ({...r, exp: e.id})))
+    .sort((a, b) => (b.total_steps - a.total_steps)).slice(0, 12);
+  if (!rows.length) return '<div class="empty">no finished episode yet</div>';
+  return `<table><thead><tr><th>Experiment</th><th>Ep</th><th>Segment</th><th>Return</th><th>Route (m)</th><th>End</th></tr></thead><tbody>`
+    + rows.map(r => `<tr><td>${esc(r.exp)}</td><td>${r.episode}</td><td>${esc(r.segment)}</td><td>${fmt(r.score)}</td>
+      <td>${fmt(r.route_s, 0)}</td><td>${esc(r.end_reason)}</td></tr>`).join('') + '</tbody></table>';
+}
+
+async function refresh() {
+  try {
+    const res = await fetch('/api/data', {cache: 'no-store'});
+    DATA = await res.json();
+    if (!initialized) {                    // default: the 3 most recent experiments
+      DATA.experiments.slice(-3).forEach(e => selected.add(e.id)); initialized = true;
+    }
+    renderControls(); render();
+    document.getElementById('updated').textContent = `updated ${new Date().toLocaleTimeString()} · refreshes every ${REFRESH_S} s`;
+  } catch (err) {
+    document.getElementById('updated').textContent = 'cannot reach the dashboard server (is dashboard.py running?)';
+  }
+}
+refresh();
+setInterval(refresh, REFRESH_S * 1000);
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => DATA && render(), 200); });
+</script>
+</body>
+</html>

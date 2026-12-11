@@ -1,0 +1,480 @@
+#!/usr/bin/env python
+# AX.50021 / MO.50102 Final Project (student skeleton): reinforcement learning
+#
+# The PPO skeleton below is only a starting point: any algorithm is allowed, and external RL libraries
+# (stable-baselines3, ...) may be used. Imitation learning is allowed, but the final model must be
+# trained with reinforcement learning as well (e.g. IL pre-training + RL fine-tuning).
+# What you submit is the agent/ folder; it is evaluated with `python evaluate.py` (see agent/agent.py).
+# CARLA 0.9.16 / Python 3.12 / PyTorch / gym 0.25.2 / numpy 1.26.4
+#
+# Changes to the skeleton (multi-PC workflow, see Final Project/docs/multi_pc_workflow.md):
+#   - every run writes to its own folder experiments/<YYYYMMDD-HHMM>_<machine>_<name>/:
+#       config.json, metrics.csv (per update), episodes.csv (per episode),
+#       checkpoints/last.pth (full training state, for --resume), best.pth, update_<n>.pth (model + obs_rms)
+#   - agent/model.pth is NOT overwritten by training any more: copy a chosen checkpoint there with
+#       python promote_model.py experiments/<ID> [best|last|update_<n>]
+#   - --resume continues a run (optimizer, counters, best score, RNG states); on another PC it starts a new
+#     experiment folder with "parent" = the old one, so the two PCs never write into the same folder
+#
+# usage:
+#   python train_rl.py --name ppo-base [--segment mix] [--render 0]
+#   python train_rl.py --resume experiments/<ID>                 # continue an interrupted run
+#   python train_rl.py --pretrained agent/model.pth --name rl-ft  # start from a trained model (e.g. train_il.py)
+#   python train_rl.py --name smoke --horizon 256 --total-updates 2   # quick check of the pipeline
+#   python train_rl.py --agent agent_camlidar --name camlidar     # train another agent folder (variant C)
+#   python evaluate.py                                           # official evaluation of agent/
+
+import os
+import sys
+import csv
+import json
+import time
+import random
+import shutil
+import argparse
+import platform
+import subprocess
+import collections
+
+import gym
+import gym_carla  # noqa: F401  (registers carla-v0)
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+import torch.optim as optim
+
+from evaluate import load_agent_module
+import gym_carla.envs.training as training_rules   # REWARD_VARIANT is set from --reward
+
+
+def _agent_dir():
+    """--agent is read before everything else: the agent module defines the network and the observation."""
+    p = argparse.ArgumentParser(add_help=False)
+    p.add_argument('--agent', default='agent')
+    return p.parse_known_args()[0].agent
+
+
+AGENT_DIR = _agent_dir()            # agent (variant A, default) or agent_camlidar (variant C)
+A = load_agent_module(AGENT_DIR)    # <agent>/agent.py: make_obs, ActorCritic, RunningMeanStd, save_checkpoint
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+# Hyperparameters
+learning_rate   = 3e-4
+gamma           = 0.99
+lmbda           = 0.95
+eps_clip        = 0.2
+K_epoch         = 10
+T_horizon       = 2048      # environment steps collected per PPO update
+minibatch_size  = 256
+vf_coef         = 0.5
+ent_coef        = 0.0
+max_grad_norm   = 0.5
+reward_scale    = 0.1
+total_updates   = 500
+target_kl       = None      # e.g. 0.03: stop the epochs of an update early when the policy moved too far
+
+save_frequency  = 10        # also keep checkpoints/update_<n>.pth every 10 updates
+wandb_log       = False
+
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+
+class PPO:
+    def __init__(self):
+        self.data = []
+        self.net = A.ActorCritic(A.OBS_DIM).to(device)   # the network lives in agent/agent.py
+        if not list(self.net.parameters()):
+            raise NotImplementedError('the network has no layers yet: implement ActorCritic in agent/agent.py (TODO)')
+        self.optimizer = optim.Adam(self.net.parameters(), lr=learning_rate)
+
+    def pi(self, x):
+        return self.net.pi(x)
+
+    def v(self, x):
+        return self.net.v(x)
+
+    def put_data(self, transition):
+        self.data.append(transition)
+
+    def make_batch(self):
+        s, a, r, s_prime, logp, done, terminal = zip(*self.data)
+        self.data = []
+        s       = torch.tensor(np.array(s), dtype=torch.float, device=device)
+        a       = torch.tensor(np.array(a), dtype=torch.float, device=device)
+        r       = torch.tensor(np.array(r), dtype=torch.float, device=device).unsqueeze(1)
+        s_prime = torch.tensor(np.array(s_prime), dtype=torch.float, device=device)
+        logp    = torch.tensor(np.array(logp), dtype=torch.float, device=device).unsqueeze(1)
+        # done_mask = 0 where an episode ended (do not carry advantages into the next episode)
+        # term_mask = 0 where it really terminated (goal, collision, ...): no value after it. An episode cut by
+        #             the time limit ('time_over') is not terminal: V(s_prime) still counts there.
+        done_mask = 1.0 - torch.tensor(np.array(done), dtype=torch.float, device=device).unsqueeze(1)
+        term_mask = 1.0 - torch.tensor(np.array(terminal), dtype=torch.float, device=device).unsqueeze(1)
+        return s, a, r, s_prime, done_mask, term_mask, logp
+
+    def train_net(self):
+        s, a, r, s_prime, done_mask, term_mask, logp_old = self.make_batch()
+
+        # 1. advantages with GAE and value targets (fixed during the epochs below)
+        with torch.no_grad():
+            v, v_prime = self.v(s), self.v(s_prime)
+            delta = r + gamma * v_prime * term_mask - v                 # TD error of each step
+            adv = torch.zeros_like(r)
+            gae = torch.zeros(1, device=device)
+            for t in reversed(range(len(r))):                         # A_t = delta_t + gamma*lambda*A_{t+1}
+                gae = delta[t] + gamma * lmbda * done_mask[t] * gae      # reset at episode ends
+                adv[t] = gae
+            v_target = adv + v                                        # = lambda-return
+            adv = (adv - adv.mean()) / (adv.std() + 1e-8)              # normalized for the policy loss
+
+        # 2. K_epoch passes over shuffled minibatches
+        n = len(r)
+        sums = collections.defaultdict(float)
+        n_mb, stop = 0, False
+        for _ in range(K_epoch):
+            perm = torch.randperm(n, device=device)
+            for i in range(0, n, minibatch_size):
+                idx = perm[i:i + minibatch_size]
+                dist = self.pi(s[idx])
+                logp = dist.log_prob(a[idx]).sum(1, keepdim=True)      # joint log-prob of the 2 action dims
+                log_ratio = logp - logp_old[idx]
+                ratio = torch.exp(log_ratio)
+                surr1 = ratio * adv[idx]
+                surr2 = torch.clamp(ratio, 1 - eps_clip, 1 + eps_clip) * adv[idx]
+                policy_loss = -torch.min(surr1, surr2).mean()            # clipped surrogate (maximize -> minus)
+                value_loss = F.mse_loss(self.v(s[idx]), v_target[idx])
+                entropy = dist.entropy().sum(1).mean()
+                loss = policy_loss + vf_coef * value_loss - ent_coef * entropy
+
+                self.optimizer.zero_grad()
+                loss.backward()
+                nn.utils.clip_grad_norm_(self.net.parameters(), max_grad_norm)
+                self.optimizer.step()
+
+                with torch.no_grad():
+                    approx_kl = ((ratio - 1) - log_ratio).mean().item()   # KL(old || new) estimate
+                    clip_frac = ((ratio - 1).abs() > eps_clip).float().mean().item()
+                for k, val in (('policy_loss', policy_loss.item()), ('value_loss', value_loss.item()),
+                               ('entropy', entropy.item()), ('approx_kl', approx_kl), ('clip_frac', clip_frac)):
+                    sums[k] += val
+                n_mb += 1
+                if target_kl is not None and approx_kl > 1.5 * target_kl:
+                    stop = True
+                    break
+            if stop:
+                break
+
+        # 3. statistics
+        stats = {k: val / max(n_mb, 1) for k, val in sums.items()}
+        with torch.no_grad():
+            var_t = v_target.var()
+            stats['explained_var'] = (1 - (v_target - self.v(s)).var() / (var_t + 1e-8)).item()
+            stats['std'] = self.net.log_std.exp().mean().item() if hasattr(self.net, 'log_std') else float('nan')
+        return stats
+
+
+def make_env(render, segment='full', port=2000, seed=None):
+    params = {
+        'host': 'localhost',
+        'port': port,
+        'real_time': False,
+        'render': render,
+        'segment': segment,          # 'full' | 'S1' | 'S2' | 'S3' | 'mix'
+        'mode': 'train',
+        'obs_fn': A.make_obs,        # observation = make_obs(sensors) from agent/agent.py
+        'sensors': getattr(A, 'SENSORS', None),   # sensors on the car (SENSORS in agent/agent.py)
+        'seed': seed,                # random choice of the start segment with 'mix'
+    }
+    return gym.make('carla-v0', params=params, disable_env_checker=True)
+
+
+# ---- experiment folder / checkpoints ------------------------------------------------------------
+def machine_id():
+    """machine_id of Final Project/.machine.json (git-ignored, one per PC), 'unknown' without it."""
+    try:
+        with open(os.path.join(HERE, '..', '.machine.json'), encoding='utf-8') as f:
+            return json.load(f).get('machine_id') or 'unknown'
+    except (OSError, ValueError):
+        return 'unknown'
+
+
+def git_state():
+    def run(*cmd):
+        try:
+            return subprocess.run(['git', *cmd], cwd=HERE, capture_output=True, text=True, timeout=10).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            return ''
+    return {'commit': run('rev-parse', '--short', 'HEAD') or None,
+            'dirty': bool(run('status', '--porcelain', '--', '.'))}
+
+
+def new_exp_dir(machine, name):
+    exp_id = '{}_{}_{}'.format(time.strftime('%Y%m%d-%H%M'), machine, name)
+    path = os.path.join('experiments', exp_id)
+    if os.path.exists(path):                                   # two runs started in the same minute
+        raise FileExistsError(path + ' already exists: wait a minute or use another --name')
+    os.makedirs(os.path.join(path, 'checkpoints'))
+    return exp_id, path
+
+
+class _Tee:
+    """Console output also goes to <exp>/train.log (git-ignored raw log)."""
+    def __init__(self, *streams):
+        self.streams = streams
+
+    def write(self, s):
+        for st in self.streams:
+            st.write(s)
+            st.flush()
+
+    def flush(self):
+        for st in self.streams:
+            st.flush()
+
+
+def snapshot_code(exp_dir, tag):
+    """Copy the files that define this run (agent, trainer, reward) into <exp>/<tag>/: the exact code is kept
+    even if it was not committed (git 'dirty') or changes later."""
+    dst = os.path.join(exp_dir, tag)
+    os.makedirs(dst, exist_ok=True)
+    for src in (os.path.join(AGENT_DIR, 'agent.py'), os.path.join(HERE, 'train_rl.py'),
+                os.path.join(HERE, 'gym_carla', 'envs', 'training.py')):
+        shutil.copy2(src, dst)
+
+
+def atomic_save(obj, path):
+    """Write to a temporary file, then replace: an interrupted save never destroys the previous file."""
+    tmp = path + '.tmp'
+    torch.save(obj, tmp)
+    os.replace(tmp, path)
+
+
+def append_csv(path, row):
+    new = not os.path.exists(path)
+    with open(path, 'a', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=list(row))
+        if new:
+            w.writeheader()
+        w.writerow(row)
+
+
+def rng_state(env):
+    st = {'python': random.getstate(), 'numpy': np.random.get_state(), 'torch': torch.get_rng_state(),
+          'env': env.unwrapped.rng.bit_generator.state}
+    if torch.cuda.is_available():
+        st['cuda'] = torch.cuda.get_rng_state_all()
+    return st
+
+
+def set_rng_state(st, env):
+    random.setstate(st['python'])
+    np.random.set_state(st['numpy'])
+    torch.set_rng_state(st['torch'].cpu())            # torch.load(map_location=cuda) moved it: must be a CPU tensor
+    env.unwrapped.rng.bit_generator.state = st['env']
+    if 'cuda' in st and torch.cuda.is_available():
+        try:
+            torch.cuda.set_rng_state_all([x.cpu() for x in st['cuda']])
+        except RuntimeError:                          # different number of GPUs on this PC
+            pass
+
+
+def model_only(net, obs_rms, meta):
+    """Same keys as agent.save_checkpoint() (Agent loads it directly) + where it came from."""
+    return {'model': net.state_dict(), 'obs_rms': obs_rms.state_dict(), 'meta': meta}
+
+
+def main_train(args):
+    machine = args.machine or machine_id()
+    ckpt = None
+    if args.resume:
+        ckpt_path = args.resume if os.path.isfile(args.resume) else os.path.join(args.resume, 'checkpoints', 'last.pth')
+        ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
+        if ckpt['config'].get('agent', 'agent') != AGENT_DIR:
+            raise RuntimeError('checkpoint was trained with --agent %s, not %s' % (ckpt['config'].get('agent'), AGENT_DIR))
+        if ckpt['config']['obs_dim'] != A.OBS_DIM:
+            raise RuntimeError('checkpoint OBS_DIM %d != agent OBS_DIM %d' % (ckpt['config']['obs_dim'], A.OBS_DIM))
+    segment = args.segment or (ckpt['config']['segment'] if ckpt else 'mix')
+    n_updates_total = args.total_updates or (ckpt['config']['total_updates'] if ckpt else total_updates)
+    horizon = args.horizon or (ckpt['config']['horizon'] if ckpt else T_horizon)
+    reward = args.reward or (ckpt['config'].get('reward', 'base') if ckpt else 'base')
+    if reward not in training_rules.REWARD_VARIANTS:
+        raise RuntimeError('unknown --reward %s (choose from %s)' % (reward, ', '.join(training_rules.REWARD_VARIANTS)))
+    training_rules.REWARD_VARIANT = reward
+
+    run_info = {'started': time.strftime('%Y-%m-%d %H:%M:%S'), 'machine': machine, 'git': git_state(),
+                'command': ' '.join(sys.argv), 'python': platform.python_version(), 'torch': torch.__version__,
+                'device': str(device)}
+    # one folder per run and per machine: never write into another PC's folder
+    if ckpt is not None and ckpt['machine'] == machine and not args.new_exp:
+        exp_id, exp_dir = ckpt['exp_id'], os.path.relpath(os.path.dirname(os.path.dirname(os.path.abspath(ckpt_path))))
+        config = dict(ckpt['config'])                  # same run: keep its config, record this resume
+        config.update(segment=segment, total_updates=n_updates_total, horizon=horizon, reward=reward)
+        config['resumes'] = config.get('resumes', []) + [dict(run_info, from_update=ckpt['n_update'])]
+    else:
+        name = args.name or ((ckpt['config']['name'] + '-r') if ckpt else 'ppo')
+        exp_id, exp_dir = new_exp_dir(machine, name)
+        config = {
+            'exp_id': exp_id, 'name': exp_id.split('_', 2)[2], 'machine': machine, 'agent': AGENT_DIR,
+            'parent': ckpt['exp_id'] if ckpt else None, 'resumed_from': args.resume, 'pretrained': args.pretrained,
+            'segment': segment, 'reward': reward, 'action': getattr(A, 'ACTION_MODE', 'pedal_steer_rate'),
+            'seed': args.seed, 'total_updates': n_updates_total, 'horizon': horizon,
+            'hyperparameters': {k: globals()[k] for k in ('learning_rate', 'gamma', 'lmbda', 'eps_clip', 'K_epoch',
+                                'minibatch_size', 'vf_coef', 'ent_coef', 'max_grad_norm', 'reward_scale', 'target_kl')},
+            'obs_dim': A.OBS_DIM, 'sensors': getattr(A, 'SENSORS', None), 'run': run_info,
+        }
+    config['max_hours'] = args.max_hours
+    ckpt_dir = os.path.join(exp_dir, 'checkpoints')
+    with open(os.path.join(exp_dir, 'config.json'), 'w') as f:
+        json.dump(config, f, indent=1)
+    snapshot_code(exp_dir, 'code' if not config.get('resumes') else 'code_resume%d' % len(config['resumes']))
+    log_f = open(os.path.join(exp_dir, 'train.log'), 'a', encoding='utf-8')
+    sys.stdout, sys.stderr = _Tee(sys.__stdout__, log_f), _Tee(sys.__stderr__, log_f)
+    print('experiment:', exp_dir, '(parent: %s)' % config['parent'] if config.get('parent') else '')
+    print('agent: %s | action: %s | reward: %s' % (AGENT_DIR, getattr(A, 'ACTION_MODE', 'pedal_steer_rate'), reward))
+
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+
+    if wandb_log:
+        import wandb
+        wandb.init(project='CARLA Final PPO', name=exp_id, config=config, resume='allow', id=exp_id)
+
+    model = PPO()
+    obs_rms = A.RunningMeanStd(A.OBS_DIM)
+    start_update, total_steps, n_epi, best_avg = 1, 0, 0, -float('inf')
+    recent_scores = collections.deque(maxlen=10)
+    if ckpt is not None:                              # continue a run: everything that shapes the next updates
+        model.net.load_state_dict(ckpt['model'])
+        model.optimizer.load_state_dict(ckpt['optimizer'])
+        obs_rms.load_state_dict(ckpt['obs_rms'])
+        start_update, total_steps, n_epi = ckpt['n_update'] + 1, ckpt['total_steps'], ckpt['n_epi']
+        best_avg = ckpt['best_avg']
+        recent_scores.extend(ckpt['recent_scores'])
+        print(f"Resumed {ckpt['exp_id']} at update {ckpt['n_update']} ({total_steps} steps, best avg {best_avg:.1f})")
+    elif args.pretrained:                             # start from a saved model (network + normalization)
+        pre = torch.load(args.pretrained, map_location=device, weights_only=False)
+        model.net.load_state_dict(pre['model'])
+        obs_rms.load_state_dict(pre['obs_rms'])
+        atomic_save(pre, os.path.join(ckpt_dir, 'pretrained_start.pth'))
+        print(f"Loaded pretrained model {args.pretrained}")
+    print(f"Using {device} device")
+
+    def meta(n_update):
+        return {'exp_id': exp_id, 'machine': machine, 'n_update': n_update, 'total_steps': total_steps,
+                'best_avg': best_avg, 'git': run_info['git'], 'saved': time.strftime('%Y-%m-%d %H:%M:%S')}
+
+    def save_last(n_update):
+        state = model_only(model.net, obs_rms, meta(n_update))
+        state.update({'optimizer': model.optimizer.state_dict(), 'n_update': n_update, 'total_steps': total_steps,
+                      'n_epi': n_epi, 'best_avg': best_avg, 'recent_scores': list(recent_scores),
+                      'rng': rng_state(env), 'config': config, 'exp_id': exp_id, 'machine': machine})
+        atomic_save(state, os.path.join(ckpt_dir, 'last.pth'))
+
+    to_env_action = getattr(A, 'to_control', None) or (lambda a: a)   # agent folders with another action format
+    env = make_env(args.render, segment, args.port, args.seed)
+    t_start = time.time()
+    done_update = start_update - 1                    # last update whose result is in model.net
+    try:
+        raw_s = env.reset()
+        if ckpt is not None:
+            set_rng_state(ckpt['rng'], env)
+        obs_rms.update(raw_s)
+        s = obs_rms.normalize(raw_s)
+        score = 0.0
+
+        for n_update in range(start_update, n_updates_total + 1):
+            t0 = time.time()
+            for t in range(horizon):
+                with torch.no_grad():
+                    dist = model.pi(torch.from_numpy(s).float().unsqueeze(0).to(device))
+                    a = dist.sample()
+                    logp = dist.log_prob(a).sum().item()
+                a = a[0].cpu().numpy()
+
+                # the env gets what Agent.act() would return for this network output (same action format)
+                raw_s_prime, r, done, info = env.step(to_env_action(a))   # env clips the action to [-1, 1]
+                obs_rms.update(raw_s_prime)
+                s_prime = obs_rms.normalize(raw_s_prime)
+                total_steps += 1
+
+                terminal = done and info['end_reason'] != 'time_over'   # time limit = cut, not a real end
+                model.put_data((s, a, r * reward_scale, s_prime, logp, done, terminal))
+                s = s_prime
+                score += r
+
+                if done:
+                    n_epi += 1
+                    recent_scores.append(score)
+                    print("# episode {:4d} | {:4s} | score {:8.1f} | steps {:4d} | route {:6.0f} m | {}".format(
+                        n_epi, info['segment'], score, info['time_step'], info['s'], info['end_reason']))
+                    append_csv(os.path.join(exp_dir, 'episodes.csv'), {
+                        'episode': n_epi, 'update': n_update, 'total_steps': total_steps, 'segment': info['segment'],
+                        'score': round(score, 3), 'steps': info['time_step'], 'route_s': round(info['s'], 1),
+                        'end_reason': info['end_reason']})
+                    if wandb_log:
+                        wandb.log({'episode': n_epi, 'score': score, 'route_s': info['s']})
+                    score = 0.0
+                    raw_s = env.reset()
+                    obs_rms.update(raw_s)
+                    s = obs_rms.normalize(raw_s)
+
+            t_rollout = time.time() - t0
+            stats = model.train_net()
+            done_update = n_update
+            avg = np.mean(recent_scores) if recent_scores else 0.0
+            improved = bool(recent_scores) and avg > best_avg
+            if improved:
+                best_avg = avg
+                atomic_save(model_only(model.net, obs_rms, meta(n_update)), os.path.join(ckpt_dir, 'best.pth'))
+            if n_update % save_frequency == 0:
+                atomic_save(model_only(model.net, obs_rms, meta(n_update)),
+                            os.path.join(ckpt_dir, 'update_%d.pth' % n_update))
+            save_last(n_update)                       # every update: an interruption loses at most one rollout
+
+            elapsed_h = (time.time() - t_start) / 3600
+            append_csv(os.path.join(exp_dir, 'metrics.csv'), {
+                'update': n_update, 'total_steps': total_steps, 'episodes': n_epi, 'avg_score10': round(avg, 3),
+                'best_avg': round(best_avg, 3), **{k: round(v, 5) for k, v in stats.items()},
+                'rollout_s': round(t_rollout, 1), 'update_s': round(time.time() - t0 - t_rollout, 1),
+                'elapsed_h': round(elapsed_h, 3)})
+            print("== update {:4d} | steps {:7d} | avg score(10 ep) {:8.1f}{} | {} | {:.0f}s".format(
+                n_update, total_steps, avg, ' *best' if improved else '',
+                ', '.join(f'{k} {v:.4f}' for k, v in stats.items()), time.time() - t0))
+            if wandb_log:
+                wandb.log({'update': n_update, **stats})
+
+            if args.max_hours and elapsed_h >= args.max_hours:
+                print(f'stopping: --max-hours {args.max_hours} reached (resume with --resume {exp_dir})')
+                break
+    except KeyboardInterrupt:
+        print(f'interrupted: the last finished update ({done_update}) is saved (resume with --resume {exp_dir})')
+    finally:
+        if done_update >= start_update or ckpt is None:
+            save_last(done_update)
+        env.unwrapped.quit()
+    print('checkpoints:', ckpt_dir)
+    print('to use a model for evaluation: python promote_model.py', exp_dir, '[best|last]',
+          '' if AGENT_DIR == 'agent' else '--agent ' + AGENT_DIR)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--render', type=int, default=1, help='1: show pygame chase camera, 0: headless (faster)')
+    parser.add_argument('--segment', default=None, help="training start: full | S1 | S2 | S3 | mix (default mix)")
+    parser.add_argument('--port', type=int, default=2000)
+    parser.add_argument('--seed', type=int, default=42)
+    parser.add_argument('--name', default=None, help='short experiment name, e.g. ppo-base (folder: <time>_<machine>_<name>)')
+    parser.add_argument('--resume', default=None, help='experiments/<ID> (uses checkpoints/last.pth) or a .pth file')
+    parser.add_argument('--new-exp', action='store_true', help='with --resume: write to a new folder even on the same PC')
+    parser.add_argument('--pretrained', default=None, help='start from this checkpoint (e.g. agent/model.pth of train_il.py)')
+    parser.add_argument('--total-updates', type=int, default=None, help=f'default {total_updates}')
+    parser.add_argument('--horizon', type=int, default=None, help=f'steps per update, default {T_horizon}')
+    parser.add_argument('--max-hours', type=float, default=None, help='stop cleanly after this many hours (lab PC time)')
+    parser.add_argument('--machine', default=None, help='override machine_id of Final Project/.machine.json')
+    parser.add_argument('--agent', default='agent', help='agent folder: agent (A) | agent_camlidar (C) | agent_steer')
+    parser.add_argument('--reward', default=None, help='reward variant of gym_carla/envs/training.py (default base)')
+    args = parser.parse_args()
+
+    main_train(args)

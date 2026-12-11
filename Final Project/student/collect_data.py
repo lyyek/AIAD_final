@@ -9,6 +9,9 @@
 # usage:
 #   python collect_data.py                        # full course
 #   python collect_data.py --segment S1           # start in front of a scenario (S1 | S2 | S3 | full)
+#   python collect_data.py --agent agent_camlidar_steer   # record the SENSORS / make_obs() of another agent folder
+#                                                 # (camera + lidar_2d: the data also serves lidar-only agents
+#                                                 #  through train_il.py --rebuild-obs 1)
 #
 # keys (pygame window):
 #   UP: throttle   DOWN: brake   LEFT / RIGHT: steer
@@ -43,7 +46,16 @@ from pygame.locals import K_ESCAPE, K_UP, K_DOWN, K_LEFT, K_RIGHT, K_r, K_1, K_2
 from evaluate import load_agent_module
 from gym_carla.envs.sensors import validate_specs
 
-A = load_agent_module('agent')   # make_obs() of agent/agent.py
+
+def _agent_dir():
+  """--agent is read before everything else: its SENSORS and make_obs() decide what is recorded."""
+  p = argparse.ArgumentParser(add_help=False)
+  p.add_argument('--agent', default='agent')
+  return p.parse_known_args()[0].agent
+
+
+AGENT_DIR = _agent_dir()
+A = load_agent_module(AGENT_DIR)   # SENSORS and make_obs() of <agent>/agent.py
 
 STEER_GAIN = 1.555      # the env turns an action of 1 into a steering change of 1.555 (carla_env.py)
 
@@ -158,7 +170,9 @@ def main():
   parser.add_argument('--segment', default='full', help='full | S1 | S2 | S3')
   parser.add_argument('--port', type=int, default=2000)
   parser.add_argument('--out', default='data')
+  parser.add_argument('--agent', default='agent', help='agent folder whose SENSORS / make_obs() are recorded')
   args = parser.parse_args()
+  print('agent: %s | sensors: %s' % (AGENT_DIR, ', '.join(s['name'] for s in getattr(A, 'SENSORS', []) or [])))
 
   specs = validate_specs(getattr(A, 'SENSORS', None))
   env = gym.make('carla-v0', params={'port': args.port, 'render': True, 'real_time': True, 'sensors': specs,

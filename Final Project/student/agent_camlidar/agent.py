@@ -91,7 +91,7 @@ class RunningMeanStd:
 
 HIDDEN = 256            # width of the hidden layer of each head and of the image feature
 LOG_STD_INIT = -0.7     # initial exploration std = exp(-0.7) ~ 0.5 for both action dims (same as A)
-PEDAL_INIT = 0.3        # initial mean pedal (light throttle), same as A
+PEDAL_INIT = 0.5        # initial mean pedal, same as A (0.3 is below CARLA's throttle threshold, see agent/agent.py)
 
 
 def _init_linear(layer, gain):

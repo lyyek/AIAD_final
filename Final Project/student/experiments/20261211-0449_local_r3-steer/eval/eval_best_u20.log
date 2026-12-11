@@ -1,0 +1,27 @@
+connecting to Carla server...
+INFO:  Found the required file in cache!  Carla/Maps/Nav/Town05.bin 
+Carla server connected! (server 0.9.16)
+INFO:  Found the required file in cache!  Carla/Maps/TM/Town05.bin 
+  deprecation(
+  deprecation(
+Run 1 | Driving Score   9.26 | RC  33.33 | IP 0.2778 | pedestrian 1 vehicle 0 static 1 lane 20 | no_progress (87 s)
+      collision  pedestrian: walker.pedestrian.0012
+      collision  static: static.fence
+ERROR: failed to destroy actor 330959 : unable to destroy actor: not found 
+ERROR: failed to destroy actor 330960 : unable to destroy actor: not found 
+ERROR: failed to destroy actor 330968 : unable to destroy actor: not found 
+Run 2 | Driving Score   9.26 | RC  33.33 | IP 0.2778 | pedestrian 1 vehicle 0 static 1 lane 20 | no_progress (87 s)
+      collision  pedestrian: walker.pedestrian.0012
+      collision  static: static.fence
+ERROR: failed to destroy actor 331064 : unable to destroy actor: not found 
+ERROR: failed to destroy actor 331065 : unable to destroy actor: not found 
+ERROR: failed to destroy actor 331073 : unable to destroy actor: not found 
+Run 3 | Driving Score   9.26 | RC  33.33 | IP 0.2778 | pedestrian 1 vehicle 0 static 1 lane 20 | no_progress (87 s)
+      collision  pedestrian: walker.pedestrian.0012
+      collision  static: static.fence
+ERROR: failed to destroy actor 331169 : unable to destroy actor: not found 
+ERROR: failed to destroy actor 331170 : unable to destroy actor: not found 
+ERROR: failed to destroy actor 331178 : unable to destroy actor: not found 
+----------------------------------------
+Mean Driving Score (3 runs): 9.26
+----------------------------------------

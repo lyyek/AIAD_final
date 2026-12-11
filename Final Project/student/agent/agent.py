@@ -102,8 +102,9 @@ class RunningMeanStd:
 
 HIDDEN = 256            # width of the two hidden layers of the actor and of the critic
 LOG_STD_INIT = -0.7     # initial exploration std = exp(-0.7) ~ 0.5 for both action dims
-PEDAL_INIT = 0.3        # initial mean pedal (light throttle): with 0 the untrained policy brakes half of the time
-                        # and barely moves, so the first episodes would teach nothing about driving
+PEDAL_INIT = 0.5        # initial mean pedal: with 0 the untrained policy brakes half of the time and barely moves.
+                        # Measured in S1 (constant pedal, 2026-12-11): 0.3 -> 0.9 m/s (below CARLA's throttle
+                        # threshold; the 0.3 run learned to stand still), 0.4 -> 4.4 m/s, 0.5 -> 15 m/s
 
 
 def _mlp(in_dim, out_dim, hidden, out_gain):

@@ -1,0 +1,14 @@
+connecting to Carla server...
+INFO:  Found the required file in cache!  Carla/Maps/Nav/Town05.bin 
+Carla server connected! (server 0.9.16)
+INFO:  Found the required file in cache!  Carla/Maps/TM/Town05.bin 
+Run 1 | Driving Score   0.00 | RC   0.00 | IP 0.3846 | pedestrian 0 vehicle 0 static 1 lane 20 | no_progress (75 s)
+      collision  static: static.static
+Run 2 | Driving Score   0.00 | RC   0.00 | IP 0.3125 | pedestrian 0 vehicle 0 static 2 lane 20 | no_progress (74 s)
+      collision  static: static.static
+      collision  static: static.static
+Run 3 | Driving Score   0.00 | RC   0.00 | IP 0.3846 | pedestrian 0 vehicle 0 static 1 lane 20 | no_progress (74 s)
+      collision  static: static.static
+----------------------------------------
+Mean Driving Score (3 runs): 0.00
+----------------------------------------

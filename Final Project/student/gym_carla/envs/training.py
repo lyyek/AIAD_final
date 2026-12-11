@@ -18,6 +18,35 @@ W_PROGRESS = 1.0      # per metre of route progress this step (~0 .. 1.5 m per 0
 W_LANE = 5.0          # per lane-departure event (the evaluation counts 1 after 1 s outside, +1 every 3 s)
 W_STEER = 0.1         # per unit of steering change this step (|steer_rate| <= 1.555): discourages zig-zag
 
+# Reward variants for experiments (train_rl.py --reward <name> sets REWARD_VARIANT; recorded in config.json).
+#   base  : the baseline above
+#   stall : base - W_STALL per step while slower than STALL_SPEED. The baseline only punishes standing still
+#           once, 40 s later (-100 discounted by 0.99^400 ~ 0.02), so a policy that stops pays almost nothing
+#           now, while moving costs lane / steering penalties at once -> PPO converged to braking (run
+#           20261210-1555_local_ppo-camlidar). A dense penalty makes standing still cost something every step.
+#   safe  : aimed at the Driving Score (RC x IP), where speed earns nothing and collisions cost a lot:
+#           - progress counts only up to SAFE_SPEED (no reward for driving faster)
+#           - the stall penalty applies only when the path ahead is clear: waiting for something in the path
+#             (S1: pedestrians clear the crosswalk once you stop) is free
+#           - approaching something in the path too fast (time to collision < TTC_MIN) costs every step,
+#             so the policy learns to slow down before an obstacle, not only that the crash ends the episode
+#           - too_slow ends the episode after 60 s (as in the evaluation) instead of 40 s
+REWARD_VARIANTS = ('base', 'stall', 'safe')
+REWARD_VARIANT = 'base'
+W_STALL = 0.1         # per step (0.1 s) slower than STALL_SPEED ~ the progress reward of driving at 1 m/s
+STALL_SPEED = 1.0     # [m/s]
+
+STEP_SECONDS = 0.1    # one env step (carla_env.py TICKS_PER_STEP x 0.05 s)
+SAFE_SPEED = 8.0      # [m/s] 'safe': progress beyond SAFE_SPEED x STEP_SECONDS per step earns nothing
+SAFE_STALL_SECONDS = 60.0   # 'safe': too_slow after 60 s without 5 m of progress (evaluation: 60 s)
+PATH_LOOKAHEAD = 30.0       # [m] obstacles further ahead along the route are ignored
+PATH_HALF_WIDTH = 2.0       # [m] an actor is "in the path" when its lateral position is within this of the ego's
+CAR_HALF_LENGTH = 2.5       # [m] subtracted from the centre-to-centre distance to get the gap
+CLEAR_DISTANCE = 15.0       # [m] standing still is not punished when the gap to an obstacle in the path is shorter
+TTC_MIN = 3.0               # [s] time to collision below which approaching costs W_TTC x (1 - ttc / TTC_MIN)
+W_TTC = 2.0                 # > max progress reward per step (0.8): the step reward turns negative below ttc ~1.8 s
+OBSTACLE_PREFIXES = ('vehicle.', 'walker.', 'static.prop.')
+
 
 def get_reward(env, steer_rate):
     """Reward of this step (steer_rate: steering change of this step).
@@ -28,7 +57,48 @@ def get_reward(env, steer_rate):
     reward = W_PROGRESS * progress
     reward -= W_STEER * abs(steer_rate)
     reward -= W_LANE * env.new_events.count('lane_departure')
+    if REWARD_VARIANT == 'stall':
+        v = env.ego.get_velocity()
+        if (v.x ** 2 + v.y ** 2) ** 0.5 < STALL_SPEED:
+            reward -= W_STALL
+    elif REWARD_VARIANT == 'safe':
+        reward -= W_PROGRESS * max(progress - SAFE_SPEED * STEP_SECONDS, 0.0)    # cap the progress reward
+        v = env.ego.get_velocity()
+        speed = (v.x ** 2 + v.y ** 2) ** 0.5
+        gap, closing = path_obstacle(env)
+        if speed < STALL_SPEED and gap > CLEAR_DISTANCE:
+            reward -= W_STALL
+        if closing > 0.5 and gap / closing < TTC_MIN:
+            reward -= W_TTC * (1.0 - gap / closing / TTC_MIN)
     return reward
+
+
+def path_obstacle(env):
+    """(gap [m], closing speed [m/s]) to the nearest vehicle / walker / prop ahead in the ego's path, from the
+    simulator (training reward only, never an observation). "In the path": 0 < distance along the route <
+    PATH_LOOKAHEAD and lateral position within PATH_HALF_WIDTH of the ego's own (so after a lane change the
+    blocked lane no longer counts). (inf, 0) if the path is clear."""
+    ego_loc = env.ego.get_location()
+    s_ego, hint, lat_ego = env.geom.project(ego_loc, env.hint)
+    fwd = env.ego.get_transform().get_forward_vector()
+    v = env.ego.get_velocity()
+    v_ego = v.x * fwd.x + v.y * fwd.y
+    best_gap, best_closing = float('inf'), 0.0
+    for actor in env.world.get_actors():
+        if actor.id == env.ego.id or not actor.type_id.startswith(OBSTACLE_PREFIXES):
+            continue
+        loc = actor.get_location()
+        if abs(loc.x - ego_loc.x) > PATH_LOOKAHEAD + 5 or abs(loc.y - ego_loc.y) > PATH_LOOKAHEAD + 5:
+            continue
+        s, _, lat = env.geom.project(loc, hint)
+        ahead = s - s_ego
+        if not 0.0 < ahead < PATH_LOOKAHEAD or abs(lat - lat_ego) > PATH_HALF_WIDTH:
+            continue
+        gap = max(ahead - CAR_HALF_LENGTH, 0.0)
+        if gap < best_gap:
+            va = actor.get_velocity()
+            best_gap, best_closing = gap, v_ego - (va.x * fwd.x + va.y * fwd.y)
+    return best_gap, best_closing
 
 
 def is_terminal(env, now, failed):
@@ -44,7 +114,7 @@ def is_terminal(env, now, failed):
         env.end_reason = 'collision'
         return True
 
-    if now - env.stall_anchor[1] >= TRAIN_STALL_SECONDS:
+    if now - env.stall_anchor[1] >= (SAFE_STALL_SECONDS if REWARD_VARIANT == 'safe' else TRAIN_STALL_SECONDS):
         env.step_reward -= 100  # Set the amount of penalty for being stuck
         env.end_reason = 'too_slow'
         return True

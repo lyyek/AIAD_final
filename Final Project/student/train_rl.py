@@ -45,6 +45,7 @@ import torch.nn.functional as F
 import torch.optim as optim
 
 from evaluate import load_agent_module
+import gym_carla.envs.training as training_rules   # REWARD_VARIANT is set from --reward
 
 
 def _agent_dir():
@@ -296,6 +297,15 @@ def main_train(args):
     segment = args.segment or (ckpt['config']['segment'] if ckpt else 'mix')
     n_updates_total = args.total_updates or (ckpt['config']['total_updates'] if ckpt else total_updates)
     horizon = args.horizon or (ckpt['config']['horizon'] if ckpt else T_horizon)
+    reward = args.reward or (ckpt['config'].get('reward', 'base') if ckpt else 'base')
+    if reward not in training_rules.REWARD_VARIANTS:
+        raise RuntimeError('unknown --reward %s (choose from %s)' % (reward, ', '.join(training_rules.REWARD_VARIANTS)))
+    training_rules.REWARD_VARIANT = reward
+    global target_kl                                   # --target-kl, else the resumed run's value, else the default
+    if args.target_kl is not None:
+        target_kl = args.target_kl if args.target_kl > 0 else None
+    elif ckpt is not None:
+        target_kl = ckpt['config']['hyperparameters'].get('target_kl')
 
     run_info = {'started': time.strftime('%Y-%m-%d %H:%M:%S'), 'machine': machine, 'git': git_state(),
                 'command': ' '.join(sys.argv), 'python': platform.python_version(), 'torch': torch.__version__,
@@ -304,7 +314,8 @@ def main_train(args):
     if ckpt is not None and ckpt['machine'] == machine and not args.new_exp:
         exp_id, exp_dir = ckpt['exp_id'], os.path.relpath(os.path.dirname(os.path.dirname(os.path.abspath(ckpt_path))))
         config = dict(ckpt['config'])                  # same run: keep its config, record this resume
-        config.update(segment=segment, total_updates=n_updates_total, horizon=horizon)
+        config.update(segment=segment, total_updates=n_updates_total, horizon=horizon, reward=reward)
+        config['hyperparameters'] = dict(config['hyperparameters'], target_kl=target_kl)
         config['resumes'] = config.get('resumes', []) + [dict(run_info, from_update=ckpt['n_update'])]
     else:
         name = args.name or ((ckpt['config']['name'] + '-r') if ckpt else 'ppo')
@@ -312,7 +323,8 @@ def main_train(args):
         config = {
             'exp_id': exp_id, 'name': exp_id.split('_', 2)[2], 'machine': machine, 'agent': AGENT_DIR,
             'parent': ckpt['exp_id'] if ckpt else None, 'resumed_from': args.resume, 'pretrained': args.pretrained,
-            'segment': segment, 'seed': args.seed, 'total_updates': n_updates_total, 'horizon': horizon,
+            'segment': segment, 'reward': reward, 'action': getattr(A, 'ACTION_MODE', 'pedal_steer_rate'),
+            'seed': args.seed, 'total_updates': n_updates_total, 'horizon': horizon,
             'hyperparameters': {k: globals()[k] for k in ('learning_rate', 'gamma', 'lmbda', 'eps_clip', 'K_epoch',
                                 'minibatch_size', 'vf_coef', 'ent_coef', 'max_grad_norm', 'reward_scale', 'target_kl')},
             'obs_dim': A.OBS_DIM, 'sensors': getattr(A, 'SENSORS', None), 'run': run_info,
@@ -325,6 +337,7 @@ def main_train(args):
     log_f = open(os.path.join(exp_dir, 'train.log'), 'a', encoding='utf-8')
     sys.stdout, sys.stderr = _Tee(sys.__stdout__, log_f), _Tee(sys.__stderr__, log_f)
     print('experiment:', exp_dir, '(parent: %s)' % config['parent'] if config.get('parent') else '')
+    print('agent: %s | action: %s | reward: %s | target_kl: %s' % (AGENT_DIR, getattr(A, 'ACTION_MODE', 'pedal_steer_rate'), reward, target_kl))
 
     random.seed(args.seed)
     np.random.seed(args.seed)
@@ -365,6 +378,7 @@ def main_train(args):
                       'rng': rng_state(env), 'config': config, 'exp_id': exp_id, 'machine': machine})
         atomic_save(state, os.path.join(ckpt_dir, 'last.pth'))
 
+    to_env_action = getattr(A, 'to_control', None) or (lambda a: a)   # agent folders with another action format
     env = make_env(args.render, segment, args.port, args.seed)
     t_start = time.time()
     done_update = start_update - 1                    # last update whose result is in model.net
@@ -385,7 +399,8 @@ def main_train(args):
                     logp = dist.log_prob(a).sum().item()
                 a = a[0].cpu().numpy()
 
-                raw_s_prime, r, done, info = env.step(a)   # env clips the action to [-1, 1]
+                # the env gets what Agent.act() would return for this network output (same action format)
+                raw_s_prime, r, done, info = env.step(to_env_action(a))   # env clips the action to [-1, 1]
                 obs_rms.update(raw_s_prime)
                 s_prime = obs_rms.normalize(raw_s_prime)
                 total_steps += 1
@@ -464,7 +479,10 @@ if __name__ == '__main__':
     parser.add_argument('--horizon', type=int, default=None, help=f'steps per update, default {T_horizon}')
     parser.add_argument('--max-hours', type=float, default=None, help='stop cleanly after this many hours (lab PC time)')
     parser.add_argument('--machine', default=None, help='override machine_id of Final Project/.machine.json')
-    parser.add_argument('--agent', default='agent', help='agent folder: agent (variant A) | agent_camlidar (variant C)')
+    parser.add_argument('--agent', default='agent', help='agent folder: agent (A) | agent_camlidar (C) | agent_steer')
+    parser.add_argument('--reward', default=None, help='reward variant of gym_carla/envs/training.py (default base)')
+    parser.add_argument('--target-kl', type=float, default=None,
+                        help='stop the PPO epochs of an update early when approx_kl > 1.5 x this (default off, 0 = off)')
     args = parser.parse_args()
 
     main_train(args)
