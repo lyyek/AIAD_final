@@ -1,0 +1,5 @@
+episode,update,total_steps,segment,score,steps,route_s,end_reason
+1,1,157,S1,-31.751,157,207.2,collision
+2,1,313,S1,-28.295,156,205.7,collision
+3,1,472,S1,-26.64,159,205.4,collision
+4,3,1222,S1,-63.296,750,184.1,route_deviation

@@ -1,0 +1,145 @@
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+connecting to Carla server...
+INFO:  Found the required file in cache!  Carla/Maps/Nav/Town05.bin 
+Carla server connected! (server 0.9.16)
+INFO:  Found the required file in cache!  Carla/Maps/TM/Town05.bin 
+C:\Users\YE\miniconda3\envs\carla\Lib\site-packages\gym\core.py:317: DeprecationWarning: [33mWARN: Initializing wrapper in old step API which returns one bool instead of two. It is recommended to set `new_step_api=True` to use new step API. This will be the default behaviour in future.[0m
+  deprecation(
+C:\Users\YE\miniconda3\envs\carla\Lib\site-packages\gym\wrappers\step_api_compatibility.py:39: DeprecationWarning: [33mWARN: Initializing environment in old step API which returns one bool instead of two. It is recommended to set `new_step_api=True` to use new step API. This will be the default behaviour in future.[0m
+  deprecation(
+il         ep  1 | S1   | goal            | steps  592 | s end    270 | stop s 196.4 | ped gap  6.7 | creep  1.9 | v clear 0.0 | veh gap   nan | max off 1.03 | 19 s
+il         ep  2 | S1   | goal            | steps  608 | s end    270 | stop s 194.7 | ped gap  6.5 | creep  3.8 | v clear -0.1 | veh gap   nan | max off 0.46 | 38 s
+il         ep  3 | S1   | goal            | steps  592 | s end    270 | stop s 195.8 | ped gap  6.8 | creep  2.4 | v clear 0.0 | veh gap   nan | max off 0.46 | 56 s
+il         ep  4 | S1   | goal            | steps  636 | s end    270 | stop s 194.8 | ped gap  6.5 | creep  3.7 | v clear -0.0 | veh gap   nan | max off 0.38 | 76 s
+il         ep  5 | S1   | goal            | steps  574 | s end    269 | stop s 197.1 | ped gap  6.7 | creep  1.3 | v clear 0.4 | veh gap   nan | max off 0.39 | 94 s
+il         ep  6 | S1   | goal            | steps  587 | s end    270 | stop s 194.5 | ped gap  6.6 | creep  4.0 | v clear 0.2 | veh gap   nan | max off 0.70 | 112 s
+il         ep  7 | S1   | goal            | steps  641 | s end    269 | stop s 195.7 | ped gap  6.6 | creep  2.7 | v clear -0.0 | veh gap   nan | max off 0.39 | 133 s
+il         ep  8 | S1   | goal            | steps  645 | s end    270 | stop s 196.3 | ped gap  6.6 | creep  2.1 | v clear 0.1 | veh gap   nan | max off 0.33 | 153 s
+il         ep  9 | S1   | goal            | steps  634 | s end    270 | stop s 195.0 | ped gap  6.6 | creep  3.4 | v clear 0.1 | veh gap   nan | max off 0.46 | 172 s
+il         ep 10 | S1   | goal            | steps  605 | s end    270 | stop s 196.4 | ped gap  6.7 | creep  2.0 | v clear 0.1 | veh gap   nan | max off 0.37 | 191 s
+il         ep 11 | S1   | goal            | steps  598 | s end    269 | stop s 197.4 | ped gap  6.6 | creep  1.0 | v clear 0.0 | veh gap   nan | max off 0.39 | 210 s
+il         ep 12 | S1   | goal            | steps  636 | s end    269 | stop s 193.4 | ped gap  6.4 | creep  5.2 | v clear 0.1 | veh gap   nan | max off 0.53 | 230 s
+il         ep 13 | S1   | goal            | steps  585 | s end    270 | stop s 195.4 | ped gap  7.0 | creep  2.6 | v clear 0.5 | veh gap   nan | max off 0.41 | 249 s
+il         ep 14 | S1   | goal            | steps  576 | s end    270 | stop s 198.5 | ped gap  6.5 | creep  0.0 | v clear 0.1 | veh gap   nan | max off 0.62 | 266 s
+il         ep 15 | S1   | goal            | steps  618 | s end    270 | stop s 195.6 | ped gap  6.6 | creep  2.9 | v clear 0.1 | veh gap   nan | max off 0.55 | 286 s
+il         ep 16 | S1   | goal            | steps  580 | s end    270 | stop s 195.5 | ped gap  6.6 | creep  3.0 | v clear 0.1 | veh gap   nan | max off 0.44 | 304 s
+il         ep 17 | S1   | goal            | steps  611 | s end    270 | stop s 197.3 | ped gap  6.6 | creep  1.1 | v clear 0.0 | veh gap   nan | max off 0.94 | 323 s
+il         ep 18 | S1   | goal            | steps  608 | s end    270 | stop s 198.1 | ped gap  6.5 | creep  0.4 | v clear 0.0 | veh gap   nan | max off 0.45 | 341 s
+il         ep 19 | S1   | goal            | steps  578 | s end    270 | stop s 198.1 | ped gap  6.6 | creep  0.3 | v clear -0.0 | veh gap   nan | max off 0.37 | 359 s
+il         ep 20 | S1   | goal            | steps  578 | s end    269 | stop s 197.3 | ped gap  6.6 | creep  1.1 | v clear 0.0 | veh gap   nan | max off 0.50 | 377 s
+il         ep 21 | S1   | goal            | steps  605 | s end    270 | stop s 195.0 | ped gap  6.6 | creep  3.4 | v clear 0.0 | veh gap   nan | max off 0.49 | 396 s
+il         ep 22 | S1   | goal            | steps  602 | s end    269 | stop s 195.5 | ped gap  6.6 | creep  3.0 | v clear 0.1 | veh gap   nan | max off 0.38 | 415 s
+il         ep 23 | S1   | goal            | steps  595 | s end    270 | stop s 195.7 | ped gap  6.6 | creep  2.7 | v clear 0.1 | veh gap   nan | max off 0.48 | 433 s
+il         ep 24 | S1   | goal            | steps  616 | s end    269 | stop s 195.7 | ped gap  6.7 | creep  2.6 | v clear 0.1 | veh gap   nan | max off 0.29 | 452 s
+il         ep 25 | S1   | goal            | steps  596 | s end    270 | stop s 196.1 | ped gap  6.6 | creep  2.4 | v clear 0.0 | veh gap   nan | max off 0.61 | 471 s
+il         ep 26 | S1   | goal            | steps  612 | s end    270 | stop s 196.9 | ped gap  6.5 | creep  1.6 | v clear 0.1 | veh gap   nan | max off 0.37 | 490 s
+il         ep 27 | S1   | goal            | steps  630 | s end    269 | stop s 192.6 | ped gap  6.6 | creep  5.8 | v clear -0.0 | veh gap   nan | max off 0.53 | 510 s
+il         ep 28 | S1   | goal            | steps  606 | s end    270 | stop s 196.0 | ped gap  6.6 | creep  2.4 | v clear 0.1 | veh gap   nan | max off 0.44 | 528 s
+il         ep 29 | S1   | goal            | steps  632 | s end    269 | stop s 195.6 | ped gap  6.5 | creep  2.9 | v clear 0.0 | veh gap   nan | max off 0.38 | 548 s
+il         ep 30 | S1   | goal            | steps  650 | s end    270 | stop s 194.0 | ped gap  6.5 | creep  4.5 | v clear 0.0 | veh gap   nan | max off 0.57 | 568 s
+connecting to Carla server...
+INFO:  Found the required file in cache!  Carla/Maps/Nav/Town05.bin 
+Carla server connected! (server 0.9.16)
+s2-u20     ep  1 | S1   | goal            | steps  622 | s end    270 | stop s 197.0 | ped gap  6.6 | creep  1.4 | v clear -0.0 | veh gap   nan | max off 1.50 | 18 s
+s2-u20     ep  2 | S1   | goal            | steps  577 | s end    269 | stop s 198.2 | ped gap  6.6 | creep  0.2 | v clear 0.0 | veh gap   nan | max off 0.66 | 35 s
+s2-u20     ep  3 | S1   | goal            | steps  634 | s end    270 | stop s 194.4 | ped gap  6.6 | creep  4.0 | v clear 0.0 | veh gap   nan | max off 0.92 | 53 s
+s2-u20     ep  4 | S1   | goal            | steps  604 | s end    270 | stop s 194.3 | ped gap  6.5 | creep  4.2 | v clear 0.1 | veh gap   nan | max off 0.89 | 71 s
+s2-u20     ep  5 | S1   | goal            | steps  601 | s end    270 | stop s 197.6 | ped gap  6.6 | creep  0.9 | v clear -0.0 | veh gap   nan | max off 0.46 | 88 s
+s2-u20     ep  6 | S1   | goal            | steps  592 | s end    270 | stop s 195.7 | ped gap  6.6 | creep  2.7 | v clear 0.1 | veh gap   nan | max off 0.68 | 105 s
+s2-u20     ep  7 | S1   | goal            | steps  585 | s end    269 | stop s 199.0 | ped gap  6.0 | creep  0.0 | v clear 0.1 | veh gap   nan | max off 0.47 | 122 s
+s2-u20     ep  8 | S1   | goal            | steps  598 | s end    270 | stop s 197.8 | ped gap  6.6 | creep  0.7 | v clear -0.0 | veh gap   nan | max off 0.72 | 140 s
+s2-u20     ep  9 | S1   | goal            | steps  606 | s end    270 | stop s 196.1 | ped gap  6.6 | creep  2.4 | v clear 0.0 | veh gap   nan | max off 0.58 | 157 s
+s2-u20     ep 10 | S1   | goal            | steps  598 | s end    270 | stop s 197.7 | ped gap  6.6 | creep  0.7 | v clear 0.0 | veh gap   nan | max off 0.46 | 174 s
+s2-u20     ep 11 | S1   | goal            | steps  597 | s end    270 | stop s 197.8 | ped gap  6.5 | creep  0.7 | v clear 0.0 | veh gap   nan | max off 0.90 | 191 s
+s2-u20     ep 12 | S1   | goal            | steps  576 | s end    270 | stop s 198.4 | ped gap  6.6 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 1.19 | 208 s
+s2-u20     ep 13 | S1   | goal            | steps  575 | s end    270 | stop s 198.4 | ped gap  6.6 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 0.63 | 225 s
+s2-u20     ep 14 | S1   | goal            | steps  633 | s end    270 | stop s 196.3 | ped gap  6.6 | creep  2.1 | v clear 0.0 | veh gap   nan | max off 1.09 | 243 s
+s2-u20     ep 15 | S1   | goal            | steps  575 | s end    269 | stop s 198.3 | ped gap  6.5 | creep  0.1 | v clear 0.0 | veh gap   nan | max off 0.83 | 259 s
+s2-u20     ep 16 | S1   | goal            | steps  621 | s end    270 | stop s 194.1 | ped gap  6.6 | creep  4.3 | v clear -0.0 | veh gap   nan | max off 1.31 | 277 s
+s2-u20     ep 17 | S1   | goal            | steps  589 | s end    270 | stop s 193.2 | ped gap  6.2 | creep  5.6 | v clear 0.2 | veh gap   nan | max off 1.64 | 294 s
+s2-u20     ep 18 | S1   | goal            | steps  566 | s end    270 | stop s 198.6 | ped gap  6.4 | creep  0.0 | v clear -0.0 | veh gap   nan | max off 0.83 | 311 s
+s2-u20     ep 19 | S1   | goal            | steps  607 | s end    270 | stop s 194.6 | ped gap  6.5 | creep  3.9 | v clear 0.0 | veh gap   nan | max off 1.41 | 328 s
+s2-u20     ep 20 | S1   | goal            | steps  570 | s end    270 | stop s 197.5 | ped gap  6.8 | creep  0.7 | v clear 0.4 | veh gap   nan | max off 0.70 | 345 s
+s2-u20     ep 21 | S1   | goal            | steps  637 | s end    270 | stop s 195.2 | ped gap  6.7 | creep  3.1 | v clear -0.1 | veh gap   nan | max off 0.53 | 363 s
+s2-u20     ep 22 | S1   | goal            | steps  589 | s end    269 | stop s 197.0 | ped gap  6.6 | creep  1.4 | v clear -0.0 | veh gap   nan | max off 0.93 | 380 s
+s2-u20     ep 23 | S1   | goal            | steps  558 | s end    270 | stop s 198.4 | ped gap  6.6 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 0.57 | 396 s
+s2-u20     ep 24 | S1   | goal            | steps  593 | s end    270 | stop s 195.8 | ped gap  6.5 | creep  2.8 | v clear -0.0 | veh gap   nan | max off 0.63 | 413 s
+s2-u20     ep 25 | S1   | goal            | steps  593 | s end    270 | stop s 197.7 | ped gap  6.4 | creep  0.9 | v clear -0.0 | veh gap   nan | max off 0.67 | 431 s
+s2-u20     ep 26 | S1   | goal            | steps  579 | s end    270 | stop s 198.4 | ped gap  6.6 | creep  0.0 | v clear 0.3 | veh gap   nan | max off 1.11 | 447 s
+s2-u20     ep 27 | S1   | goal            | steps  602 | s end    270 | stop s 196.8 | ped gap  6.6 | creep  1.7 | v clear -0.0 | veh gap   nan | max off 0.60 | 465 s
+s2-u20     ep 28 | S1   | goal            | steps  608 | s end    270 | stop s 196.2 | ped gap  6.6 | creep  2.2 | v clear 0.0 | veh gap   nan | max off 1.12 | 482 s
+s2-u20     ep 29 | S1   | goal            | steps  574 | s end    269 | stop s 198.4 | ped gap  6.6 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 0.54 | 499 s
+s2-u20     ep 30 | S1   | goal            | steps  578 | s end    270 | stop s 198.5 | ped gap  6.5 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 1.37 | 516 s
+connecting to Carla server...
+INFO:  Found the required file in cache!  Carla/Maps/Nav/Town05.bin 
+Carla server connected! (server 0.9.16)
+s3-u20     ep  1 | S1   | goal            | steps  649 | s end    270 | stop s 195.3 | ped gap  6.6 | creep  3.1 | v clear -0.0 | veh gap   nan | max off 1.03 | 19 s
+s3-u20     ep  2 | S1   | goal            | steps  587 | s end    270 | stop s 197.4 | ped gap  6.5 | creep  1.1 | v clear 0.0 | veh gap   nan | max off 0.56 | 36 s
+s3-u20     ep  3 | S1   | goal            | steps  613 | s end    270 | stop s 194.5 | ped gap  6.9 | creep  3.7 | v clear 0.1 | veh gap   nan | max off 0.53 | 54 s
+s3-u20     ep  4 | S1   | goal            | steps  585 | s end    270 | stop s 196.6 | ped gap  6.7 | creep  1.7 | v clear 0.1 | veh gap   nan | max off 0.61 | 71 s
+s3-u20     ep  5 | S1   | goal            | steps  625 | s end    270 | stop s 196.5 | ped gap  6.5 | creep  2.0 | v clear 0.0 | veh gap   nan | max off 0.38 | 89 s
+s3-u20     ep  6 | S1   | goal            | steps  564 | s end    270 | stop s 195.4 | ped gap  6.6 | creep  3.0 | v clear 0.1 | veh gap   nan | max off 0.61 | 105 s
+s3-u20     ep  7 | S1   | goal            | steps  589 | s end    270 | stop s 194.4 | ped gap  6.7 | creep  3.9 | v clear 0.1 | veh gap   nan | max off 0.56 | 122 s
+s3-u20     ep  8 | S1   | goal            | steps  599 | s end    269 | stop s 196.0 | ped gap  6.5 | creep  2.5 | v clear -0.0 | veh gap   nan | max off 0.64 | 139 s
+s3-u20     ep  9 | S1   | goal            | steps  603 | s end    269 | stop s 196.4 | ped gap  6.6 | creep  1.9 | v clear -0.0 | veh gap   nan | max off 0.47 | 157 s
+s3-u20     ep 10 | S1   | goal            | steps  621 | s end    270 | stop s 196.4 | ped gap  6.6 | creep  2.1 | v clear 0.1 | veh gap   nan | max off 0.49 | 175 s
+s3-u20     ep 11 | S1   | goal            | steps  592 | s end    270 | stop s 195.7 | ped gap  6.6 | creep  2.7 | v clear 0.0 | veh gap   nan | max off 0.62 | 192 s
+s3-u20     ep 12 | S1   | goal            | steps  571 | s end    270 | stop s 197.2 | ped gap  7.0 | creep  0.9 | v clear 0.9 | veh gap   nan | max off 0.62 | 209 s
+s3-u20     ep 13 | S1   | goal            | steps  563 | s end    270 | stop s 195.6 | ped gap  6.6 | creep  2.9 | v clear 0.0 | veh gap   nan | max off 0.45 | 225 s
+s3-u20     ep 14 | S1   | goal            | steps  583 | s end    270 | stop s 195.7 | ped gap  6.9 | creep  2.5 | v clear 0.6 | veh gap   nan | max off 0.71 | 242 s
+s3-u20     ep 15 | S1   | goal            | steps  605 | s end    269 | stop s 195.4 | ped gap  6.6 | creep  3.0 | v clear 0.1 | veh gap   nan | max off 0.56 | 259 s
+s3-u20     ep 16 | S1   | goal            | steps  616 | s end    269 | stop s 195.2 | ped gap  6.5 | creep  3.4 | v clear 0.0 | veh gap   nan | max off 0.37 | 277 s
+s3-u20     ep 17 | S1   | goal            | steps  630 | s end    269 | stop s 195.2 | ped gap  6.7 | creep  3.2 | v clear 0.0 | veh gap   nan | max off 0.74 | 295 s
+s3-u20     ep 18 | S1   | goal            | steps  593 | s end    270 | stop s 196.4 | ped gap  6.5 | creep  2.1 | v clear -0.1 | veh gap   nan | max off 0.67 | 312 s
+s3-u20     ep 19 | S1   | goal            | steps  574 | s end    269 | stop s 196.6 | ped gap  6.1 | creep  2.3 | v clear -0.0 | veh gap   nan | max off 0.48 | 329 s
+s3-u20     ep 20 | S1   | goal            | steps  561 | s end    270 | stop s 196.1 | ped gap  6.6 | creep  2.3 | v clear 0.0 | veh gap   nan | max off 0.73 | 345 s
+s3-u20     ep 21 | S1   | goal            | steps  588 | s end    269 | stop s 194.0 | ped gap  6.7 | creep  4.4 | v clear 0.1 | veh gap   nan | max off 0.59 | 362 s
+s3-u20     ep 22 | S1   | goal            | steps  575 | s end    269 | stop s 198.2 | ped gap  6.6 | creep  0.3 | v clear -0.0 | veh gap   nan | max off 0.28 | 379 s
+s3-u20     ep 23 | S1   | goal            | steps  561 | s end    270 | stop s 197.0 | ped gap  6.6 | creep  1.4 | v clear 0.0 | veh gap   nan | max off 1.02 | 395 s
+s3-u20     ep 24 | S1   | goal            | steps  648 | s end    269 | stop s 195.7 | ped gap  6.6 | creep  2.8 | v clear 0.0 | veh gap   nan | max off 0.52 | 414 s
+s3-u20     ep 25 | S1   | goal            | steps  606 | s end    270 | stop s 195.5 | ped gap  6.2 | creep  3.2 | v clear 0.0 | veh gap   nan | max off 0.55 | 431 s
+s3-u20     ep 26 | S1   | goal            | steps  582 | s end    270 | stop s 198.1 | ped gap  6.5 | creep  0.4 | v clear -0.0 | veh gap   nan | max off 0.94 | 448 s
+s3-u20     ep 27 | S1   | goal            | steps  634 | s end    269 | stop s 194.2 | ped gap  6.6 | creep  4.3 | v clear 0.1 | veh gap   nan | max off 0.61 | 466 s
+s3-u20     ep 28 | S1   | goal            | steps  561 | s end    270 | stop s 195.6 | ped gap  6.7 | creep  2.7 | v clear 0.0 | veh gap   nan | max off 0.47 | 482 s
+s3-u20     ep 29 | S1   | goal            | steps  586 | s end    270 | stop s 193.2 | ped gap  6.5 | creep  5.3 | v clear 0.1 | veh gap   nan | max off 0.54 | 499 s
+s3-u20     ep 30 | S1   | goal            | steps  637 | s end    270 | stop s 196.5 | ped gap  6.6 | creep  1.9 | v clear 0.0 | veh gap   nan | max off 0.54 | 518 s
+connecting to Carla server...
+INFO:  Found the required file in cache!  Carla/Maps/Nav/Town05.bin 
+Carla server connected! (server 0.9.16)
+s3-u100    ep  1 | S1   | goal            | steps  553 | s end    269 | stop s 199.7 | ped gap  0.0 | creep 13.3 | v clear 7.2 | veh gap   nan | max off 5.16 | 16 s
+s3-u100    ep  2 | S1   | goal            | steps  573 | s end    270 | stop s 197.1 | ped gap  6.5 | creep  1.4 | v clear 0.1 | veh gap   nan | max off 1.09 | 33 s
+s3-u100    ep  3 | S1   | goal            | steps  602 | s end    270 | stop s 197.2 | ped gap  6.6 | creep  1.2 | v clear -0.1 | veh gap   nan | max off 0.83 | 50 s
+s3-u100    ep  4 | S1   | goal            | steps  590 | s end    269 | stop s 195.8 | ped gap  6.7 | creep  2.6 | v clear 0.1 | veh gap   nan | max off 0.82 | 67 s
+s3-u100    ep  5 | S1   | goal            | steps  629 | s end    269 | stop s 197.1 | ped gap  6.7 | creep  1.2 | v clear 0.0 | veh gap   nan | max off 0.50 | 85 s
+s3-u100    ep  6 | S1   | goal            | steps  560 | s end    270 | stop s 195.9 | ped gap  6.8 | creep  2.3 | v clear 0.1 | veh gap   nan | max off 0.95 | 101 s
+s3-u100    ep  7 | S1   | goal            | steps  564 | s end    269 | stop s 198.5 | ped gap  6.5 | creep  0.0 | v clear 0.1 | veh gap   nan | max off 1.08 | 118 s
+s3-u100    ep  8 | S1   | goal            | steps  526 | s end    269 | stop s 198.7 | ped gap  0.0 | creep 13.5 | v clear 7.3 | veh gap   nan | max off 0.98 | 133 s
+s3-u100    ep  9 | S1   | goal            | steps  543 | s end    270 | stop s 198.2 | ped gap  6.6 | creep  0.2 | v clear 0.0 | veh gap   nan | max off 0.83 | 149 s
+s3-u100    ep 10 | S1   | goal            | steps  573 | s end    270 | stop s 197.8 | ped gap  6.7 | creep  0.6 | v clear 0.1 | veh gap   nan | max off 0.86 | 165 s
+s3-u100    ep 11 | S1   | goal            | steps  570 | s end    270 | stop s 198.3 | ped gap  6.7 | creep  0.0 | v clear 0.1 | veh gap   nan | max off 0.99 | 182 s
+s3-u100    ep 12 | S1   | goal            | steps  542 | s end    270 | stop s 194.4 | ped gap  6.3 | creep  4.3 | v clear 0.1 | veh gap   nan | max off 0.95 | 197 s
+s3-u100    ep 13 | S1   | goal            | steps  588 | s end    270 | stop s 197.9 | ped gap  6.6 | creep  0.4 | v clear 0.0 | veh gap   nan | max off 0.79 | 214 s
+s3-u100    ep 14 | S1   | goal            | steps  578 | s end    270 | stop s 198.2 | ped gap  6.6 | creep  0.2 | v clear 0.0 | veh gap   nan | max off 0.62 | 231 s
+s3-u100    ep 15 | S1   | goal            | steps  570 | s end    270 | stop s 195.8 | ped gap  6.4 | creep  2.8 | v clear 0.0 | veh gap   nan | max off 0.59 | 248 s
+s3-u100    ep 16 | S1   | goal            | steps  572 | s end    270 | stop s 198.0 | ped gap  6.6 | creep  0.4 | v clear -0.0 | veh gap   nan | max off 0.60 | 264 s
+s3-u100    ep 17 | S1   | goal            | steps  548 | s end    270 | stop s 198.7 | ped gap  0.0 | creep  8.2 | v clear 7.5 | veh gap   nan | max off 3.11 | 280 s
+s3-u100    ep 18 | S1   | goal            | steps  570 | s end    270 | stop s 198.9 | ped gap  6.1 | creep  0.0 | v clear 0.1 | veh gap   nan | max off 0.47 | 296 s
+s3-u100    ep 19 | S1   | goal            | steps  641 | s end    269 | stop s 195.3 | ped gap  6.7 | creep  3.1 | v clear -0.0 | veh gap   nan | max off 0.90 | 315 s
+s3-u100    ep 20 | S1   | goal            | steps  586 | s end    270 | stop s 198.1 | ped gap  6.6 | creep  0.3 | v clear 0.1 | veh gap   nan | max off 0.60 | 332 s
+s3-u100    ep 21 | S1   | goal            | steps  616 | s end    270 | stop s 194.0 | ped gap  6.6 | creep  4.4 | v clear 0.0 | veh gap   nan | max off 0.86 | 350 s
+s3-u100    ep 22 | S1   | goal            | steps  557 | s end    270 | stop s 198.0 | ped gap  6.6 | creep  0.4 | v clear 0.0 | veh gap   nan | max off 0.85 | 366 s
+s3-u100    ep 23 | S1   | goal            | steps  610 | s end    270 | stop s 195.6 | ped gap  6.6 | creep  2.9 | v clear 0.0 | veh gap   nan | max off 0.71 | 384 s
+s3-u100    ep 24 | S1   | goal            | steps  575 | s end    270 | stop s 197.5 | ped gap  6.7 | creep  0.8 | v clear 0.0 | veh gap   nan | max off 0.80 | 400 s
+s3-u100    ep 25 | S1   | goal            | steps  569 | s end    270 | stop s 197.3 | ped gap  6.8 | creep  0.9 | v clear 0.6 | veh gap   nan | max off 0.88 | 417 s
+s3-u100    ep 26 | S1   | goal            | steps  537 | s end    270 | stop s 198.9 | ped gap  0.0 | creep  7.2 | v clear 6.7 | veh gap   nan | max off 0.90 | 432 s
+s3-u100    ep 27 | S1   | goal            | steps  613 | s end    269 | stop s 195.4 | ped gap  6.6 | creep  3.0 | v clear 0.0 | veh gap   nan | max off 1.26 | 450 s
+s3-u100    ep 28 | S1   | goal            | steps  570 | s end    269 | stop s 198.4 | ped gap  6.6 | creep  0.0 | v clear 0.3 | veh gap   nan | max off 0.96 | 467 s
+s3-u100    ep 29 | S1   | goal            | steps  583 | s end    270 | stop s 195.7 | ped gap  7.2 | creep  2.2 | v clear 0.1 | veh gap   nan | max off 0.71 | 484 s
+s3-u100    ep 30 | S1   | goal            | steps  614 | s end    270 | stop s 196.7 | ped gap  6.6 | creep  1.7 | v clear 0.1 | veh gap   nan | max off 0.68 | 501 s
+
+il         S1   | ok 30 / 30 | ped gap mean  6.6 min  6.4 | creep mean  2.5 max  5.8 | v clear max 0.5 | max off mean 0.49 max 1.03
+s2-u20     S1   | ok 30 / 30 | ped gap mean  6.5 min  6.0 | creep mean  1.6 max  5.6 | v clear max 0.4 | max off mean 0.87 max 1.64
+s3-u20     S1   | ok 30 / 30 | ped gap mean  6.6 min  6.1 | creep mean  2.6 max  5.3 | v clear max 0.9 | max off mean 0.60 max 1.03
+s3-u100    S1   | ok 30 / 30 | ped gap mean  5.7 min  0.0 | creep mean  2.7 max 13.5 | v clear max 7.5 | max off mean 1.04 max 5.16

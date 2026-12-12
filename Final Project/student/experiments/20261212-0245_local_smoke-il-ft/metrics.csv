@@ -1,0 +1,4 @@
+update,total_steps,episodes,avg_score10,best_avg,policy_loss,value_loss,entropy,approx_kl,clip_frac,bc_loss,explained_var,std,rollout_s,update_s,elapsed_h
+1,512,0,0.0,-inf,-0.0,0.13477,-2.27812,-0.0,0.0,0.0,0.9104,0.095,13.6,0.3,0.004
+2,1024,0,0.0,-inf,-0.03934,0.46108,-2.27825,0.00735,0.09688,0.00086,0.72263,0.095,9.9,0.8,0.007
+3,1536,0,0.0,-inf,-0.02342,0.81901,-2.27865,0.00511,0.06473,0.00106,-1.94882,0.09499,10.3,0.3,0.01

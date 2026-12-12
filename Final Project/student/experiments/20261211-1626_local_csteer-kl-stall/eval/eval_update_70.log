@@ -1,0 +1,24 @@
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+connecting to Carla server...
+INFO:  Found the required file in cache!  Carla/Maps/Nav/Town05.bin 
+Carla server connected! (server 0.9.16)
+INFO:  Found the required file in cache!  Carla/Maps/TM/Town05.bin 
+C:\Users\YE\miniconda3\envs\carla\Lib\site-packages\gym\core.py:317: DeprecationWarning: [33mWARN: Initializing wrapper in old step API which returns one bool instead of two. It is recommended to set `new_step_api=True` to use new step API. This will be the default behaviour in future.[0m
+  deprecation(
+C:\Users\YE\miniconda3\envs\carla\Lib\site-packages\gym\wrappers\step_api_compatibility.py:39: DeprecationWarning: [33mWARN: Initializing environment in old step API which returns one bool instead of two. It is recommended to set `new_step_api=True` to use new step API. This will be the default behaviour in future.[0m
+  deprecation(
+Run 1 | Driving Score   0.00 | RC   0.00 | IP 0.3846 | pedestrian 0 vehicle 0 static 1 lane 20 | no_progress (72 s)
+      collision  static: static.pole
+ERROR: failed to destroy actor 701881 : unable to destroy actor: not found 
+ERROR: failed to destroy actor 701883 : unable to destroy actor: not found 
+ERROR: failed to destroy actor 701884 : unable to destroy actor: not found 
+ERROR: failed to destroy actor 701885 : unable to destroy actor: not found 
+Run 2 | Driving Score  11.49 | RC  33.33 | IP 0.3448 | pedestrian 0 vehicle 0 static 2 lane 14 | route_deviation (59 s)
+      collision  static: static.static
+      collision  static: static.static
+Run 3 | Driving Score   0.00 | RC   0.00 | IP 1.0000 | pedestrian 0 vehicle 0 static 0 lane 0 | route_deviation (6 s)
+----------------------------------------
+Mean Driving Score (3 runs): 3.83
+----------------------------------------

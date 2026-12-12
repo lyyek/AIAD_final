@@ -22,6 +22,10 @@
 #   python train_rl.py --pretrained agent/model.pth --name rl-ft  # start from a trained model (e.g. train_il.py)
 #   python train_rl.py --name smoke --horizon 256 --total-updates 2   # quick check of the pipeline
 #   python train_rl.py --agent agent_camlidar --name camlidar     # train another agent folder (variant C)
+#   fine-tuning an imitation model (train_il.py) without destroying it (all off by default):
+#   python train_rl.py --agent agent_csteer_s --pretrained experiments/<IL ID>/model.pth --name ft --reward safe \
+#       --lr 3e-5 --critic-lr 3e-4 --target-kl 0.01 --critic-warmup 10 --critic-detach 1 --freeze-obs-norm 1 \
+#       --bc-data data/expert --bc-coef 1.0
 #   python evaluate.py                                           # official evaluation of agent/
 
 import os
@@ -74,6 +78,15 @@ max_grad_norm   = 0.5
 reward_scale    = 0.1
 total_updates   = 500
 target_kl       = None      # e.g. 0.03: stop the epochs of an update early when the policy moved too far
+# Fine-tuning a pretrained (imitation) policy. An imitation model has a trained actor but an untrained critic,
+# so the first advantages are noise and plain PPO would push the actor away from what it learned.
+critic_warmup   = 0         # first N updates: only the critic is trained (the policy is not changed)
+critic_detach   = False     # the value loss does not change the encoder shared with the actor (critic head only)
+critic_lr       = None      # learning rate of the critic head (None = learning_rate). With a small --lr for the
+                            # pretrained actor the untrained critic would learn too slowly; use with critic_detach
+freeze_obs_norm = False     # keep the observation normalization of the pretrained model (no running update)
+bc_coef         = 0.0       # weight of an imitation loss on expert data added to the PPO loss (0 = off)
+bc_steer_weight = 10.0      # weight of the steering error inside that imitation loss (as train_il.py --steer-weight)
 
 save_frequency  = 10        # also keep checkpoints/update_<n>.pth every 10 updates
 wandb_log       = False
@@ -87,12 +100,19 @@ class PPO:
         self.net = A.ActorCritic(A.OBS_DIM).to(device)   # the network lives in agent/agent.py
         if not list(self.net.parameters()):
             raise NotImplementedError('the network has no layers yet: implement ActorCritic in agent/agent.py (TODO)')
-        self.optimizer = optim.Adam(self.net.parameters(), lr=learning_rate)
+        if critic_lr is not None and hasattr(self.net, 'critic'):      # own learning rate for the critic head
+            head = list(self.net.critic.parameters())
+            rest = [p for p in self.net.parameters() if all(p is not q for q in head)]
+            self.optimizer = optim.Adam([{'params': rest}, {'params': head, 'lr': critic_lr}], lr=learning_rate)
+        else:
+            self.optimizer = optim.Adam(self.net.parameters(), lr=learning_rate)
 
     def pi(self, x):
         return self.net.pi(x)
 
-    def v(self, x):
+    def v(self, x, detach=False):
+        if detach:                                    # critic head on the shared features, no gradient into them
+            return self.net.critic(self.net.features(x).detach())
         return self.net.v(x)
 
     def put_data(self, transition):
@@ -113,7 +133,8 @@ class PPO:
         term_mask = 1.0 - torch.tensor(np.array(terminal), dtype=torch.float, device=device).unsqueeze(1)
         return s, a, r, s_prime, done_mask, term_mask, logp
 
-    def train_net(self):
+    def train_net(self, warmup=False, bc=None):
+        """warmup: train only the critic. bc: ExpertBatches, adds bc_coef x imitation loss to every minibatch."""
         s, a, r, s_prime, done_mask, term_mask, logp_old = self.make_batch()
 
         # 1. advantages with GAE and value targets (fixed during the epochs below)
@@ -130,7 +151,8 @@ class PPO:
 
         # 2. K_epoch passes over shuffled minibatches
         n = len(r)
-        sums = collections.defaultdict(float)
+        keys = ('policy_loss', 'value_loss', 'entropy', 'approx_kl', 'clip_frac') + (('bc_loss',) if bc is not None else ())
+        sums = collections.defaultdict(float, {k: 0.0 for k in keys})   # fixed column order in metrics.csv
         n_mb, stop = 0, False
         for _ in range(K_epoch):
             perm = torch.randperm(n, device=device)
@@ -143,9 +165,18 @@ class PPO:
                 surr1 = ratio * adv[idx]
                 surr2 = torch.clamp(ratio, 1 - eps_clip, 1 + eps_clip) * adv[idx]
                 policy_loss = -torch.min(surr1, surr2).mean()            # clipped surrogate (maximize -> minus)
-                value_loss = F.mse_loss(self.v(s[idx]), v_target[idx])
+                value_loss = F.mse_loss(self.v(s[idx], critic_detach or warmup), v_target[idx])
                 entropy = dist.entropy().sum(1).mean()
-                loss = policy_loss + vf_coef * value_loss - ent_coef * entropy
+                if warmup:                            # only the critic head gets a gradient
+                    loss = vf_coef * value_loss
+                else:
+                    loss = policy_loss + vf_coef * value_loss - ent_coef * entropy
+                    if bc is not None:
+                        s_bc, a_bc = bc.sample(len(idx))
+                        err = (self.pi(s_bc).mean - a_bc) ** 2
+                        bc_loss = (err[:, 0] + bc_steer_weight * err[:, 1]).mean()
+                        loss = loss + bc_coef * bc_loss
+                        sums['bc_loss'] += bc_loss.item()
 
                 self.optimizer.zero_grad()
                 loss.backward()
@@ -159,7 +190,7 @@ class PPO:
                                ('entropy', entropy.item()), ('approx_kl', approx_kl), ('clip_frac', clip_frac)):
                     sums[k] += val
                 n_mb += 1
-                if target_kl is not None and approx_kl > 1.5 * target_kl:
+                if target_kl is not None and approx_kl > 1.5 * target_kl and not warmup:
                     stop = True
                     break
             if stop:
@@ -174,7 +205,29 @@ class PPO:
         return stats
 
 
-def make_env(render, segment='full', port=2000, seed=None):
+class ExpertBatches:
+    """Expert data of collect_expert.py / collect_data.py for the imitation term of the fine-tuning loss.
+    Kept in RAM as raw observations; a batch is normalized with the current obs_rms (as the rollout data)."""
+
+    def __init__(self, data_dirs, obs_rms):
+        import train_il                               # its loader (rebuilds the observations with make_obs)
+        episodes = train_il.load_episodes(data_dirs, True)
+        n, k = sum(len(e[1]) for e in episodes), 0
+        self.obs, self.act = np.empty((n, A.OBS_DIM), np.float32), np.empty((n, 2), np.float32)
+        for i, (o, a) in enumerate(episodes):         # one array; the episodes are released while it is filled
+            self.obs[k:k + len(a)], self.act[k:k + len(a)] = o, a
+            episodes[i] = None
+            k += len(a)
+        self.obs_rms = obs_rms
+        self.rng = np.random.default_rng(0)
+
+    def sample(self, n):
+        ids = np.sort(self.rng.integers(0, len(self.obs), n))
+        return (torch.from_numpy(self.obs_rms.normalize(self.obs[ids])).to(device),
+                torch.from_numpy(self.act[ids]).to(device))
+
+
+def make_env(render, segment='full', port=2000, seed=None, mix=None):
     params = {
         'host': 'localhost',
         'port': port,
@@ -186,6 +239,8 @@ def make_env(render, segment='full', port=2000, seed=None):
         'sensors': getattr(A, 'SENSORS', None),   # sensors on the car (SENSORS in agent/agent.py)
         'seed': seed,                # random choice of the start segment with 'mix'
     }
+    if mix:
+        params['mix'] = mix          # shares of the start segments with 'mix' (default: carla_env.py)
     return gym.make('carla-v0', params=params, disable_env_checker=True)
 
 
@@ -295,6 +350,10 @@ def main_train(args):
         if ckpt['config']['obs_dim'] != A.OBS_DIM:
             raise RuntimeError('checkpoint OBS_DIM %d != agent OBS_DIM %d' % (ckpt['config']['obs_dim'], A.OBS_DIM))
     segment = args.segment or (ckpt['config']['segment'] if ckpt else 'mix')
+    if args.mix:                                   # e.g. "full:0.7,S1:0.3"
+        mix = {k: float(v) for k, v in (item.split(':') for item in args.mix.split(','))}
+    else:
+        mix = ckpt['config'].get('mix') if ckpt else None
     n_updates_total = args.total_updates or (ckpt['config']['total_updates'] if ckpt else total_updates)
     horizon = args.horizon or (ckpt['config']['horizon'] if ckpt else T_horizon)
     reward = args.reward or (ckpt['config'].get('reward', 'base') if ckpt else 'base')
@@ -306,6 +365,26 @@ def main_train(args):
         target_kl = args.target_kl if args.target_kl > 0 else None
     elif ckpt is not None:
         target_kl = ckpt['config']['hyperparameters'].get('target_kl')
+    # fine-tuning options: command line, else the resumed run's values, else off
+    global learning_rate, critic_warmup, critic_detach, critic_lr, freeze_obs_norm, bc_coef, bc_steer_weight
+    old_ft = ckpt['config'].get('finetune', {}) if ckpt is not None else {}
+    pick = lambda value, key, default: value if value is not None else old_ft.get(key, default)
+    if args.lr is not None:
+        learning_rate = args.lr
+    elif ckpt is not None:
+        learning_rate = ckpt['config']['hyperparameters'].get('learning_rate', learning_rate)
+    critic_warmup = pick(args.critic_warmup, 'critic_warmup', critic_warmup)
+    critic_detach = bool(pick(args.critic_detach, 'critic_detach', critic_detach))
+    critic_lr = pick(args.critic_lr, 'critic_lr', critic_lr)
+    freeze_obs_norm = bool(pick(args.freeze_obs_norm, 'freeze_obs_norm', freeze_obs_norm))
+    bc_coef = pick(args.bc_coef, 'bc_coef', bc_coef)
+    bc_steer_weight = pick(args.bc_steer_weight, 'bc_steer_weight', bc_steer_weight)
+    bc_data = pick(args.bc_data, 'bc_data', None)
+    if bc_coef > 0 and not bc_data:
+        raise RuntimeError('--bc-coef needs --bc-data <folder(s) with expert episodes>')
+    finetune = {'critic_warmup': critic_warmup, 'critic_detach': critic_detach, 'critic_lr': critic_lr,
+                'freeze_obs_norm': freeze_obs_norm,
+                'bc_coef': bc_coef, 'bc_steer_weight': bc_steer_weight, 'bc_data': bc_data if bc_coef > 0 else None}
 
     run_info = {'started': time.strftime('%Y-%m-%d %H:%M:%S'), 'machine': machine, 'git': git_state(),
                 'command': ' '.join(sys.argv), 'python': platform.python_version(), 'torch': torch.__version__,
@@ -315,7 +394,7 @@ def main_train(args):
         exp_id, exp_dir = ckpt['exp_id'], os.path.relpath(os.path.dirname(os.path.dirname(os.path.abspath(ckpt_path))))
         config = dict(ckpt['config'])                  # same run: keep its config, record this resume
         config.update(segment=segment, total_updates=n_updates_total, horizon=horizon, reward=reward)
-        config['hyperparameters'] = dict(config['hyperparameters'], target_kl=target_kl)
+        config['hyperparameters'] = dict(config['hyperparameters'], target_kl=target_kl, learning_rate=learning_rate)
         config['resumes'] = config.get('resumes', []) + [dict(run_info, from_update=ckpt['n_update'])]
     else:
         name = args.name or ((ckpt['config']['name'] + '-r') if ckpt else 'ppo')
@@ -330,6 +409,8 @@ def main_train(args):
             'obs_dim': A.OBS_DIM, 'sensors': getattr(A, 'SENSORS', None), 'run': run_info,
         }
     config['max_hours'] = args.max_hours
+    config['mix'] = mix
+    config['finetune'] = finetune
     ckpt_dir = os.path.join(exp_dir, 'checkpoints')
     with open(os.path.join(exp_dir, 'config.json'), 'w') as f:
         json.dump(config, f, indent=1)
@@ -338,6 +419,8 @@ def main_train(args):
     sys.stdout, sys.stderr = _Tee(sys.__stdout__, log_f), _Tee(sys.__stderr__, log_f)
     print('experiment:', exp_dir, '(parent: %s)' % config['parent'] if config.get('parent') else '')
     print('agent: %s | action: %s | reward: %s | target_kl: %s' % (AGENT_DIR, getattr(A, 'ACTION_MODE', 'pedal_steer_rate'), reward, target_kl))
+    if any(finetune.values()) or args.lr is not None:
+        print('fine-tuning: lr %g | %s' % (learning_rate, ', '.join('%s %s' % kv for kv in finetune.items())))
 
     random.seed(args.seed)
     np.random.seed(args.seed)
@@ -366,6 +449,9 @@ def main_train(args):
         atomic_save(pre, os.path.join(ckpt_dir, 'pretrained_start.pth'))
         print(f"Loaded pretrained model {args.pretrained}")
     print(f"Using {device} device")
+    if (critic_detach or critic_warmup) and not (hasattr(model.net, 'features') and hasattr(model.net, 'critic')):
+        raise RuntimeError('--critic-detach / --critic-warmup need an ActorCritic with features() and critic')
+    bc = ExpertBatches(bc_data, obs_rms) if bc_coef > 0 else None
 
     def meta(n_update):
         return {'exp_id': exp_id, 'machine': machine, 'n_update': n_update, 'total_steps': total_steps,
@@ -379,13 +465,15 @@ def main_train(args):
         atomic_save(state, os.path.join(ckpt_dir, 'last.pth'))
 
     to_env_action = getattr(A, 'to_control', None) or (lambda a: a)   # agent folders with another action format
-    env = make_env(args.render, segment, args.port, args.seed)
+    env = make_env(args.render, segment, args.port, args.seed, mix)
     t_start = time.time()
     done_update = start_update - 1                    # last update whose result is in model.net
     try:
         raw_s = env.reset()
         if ckpt is not None:
             set_rng_state(ckpt['rng'], env)
+        if freeze_obs_norm:                           # keep the pretrained normalization
+            obs_rms.update = lambda x: None
         obs_rms.update(raw_s)
         s = obs_rms.normalize(raw_s)
         score = 0.0
@@ -427,7 +515,7 @@ def main_train(args):
                     s = obs_rms.normalize(raw_s)
 
             t_rollout = time.time() - t0
-            stats = model.train_net()
+            stats = model.train_net(warmup=n_update <= critic_warmup, bc=bc)
             done_update = n_update
             avg = np.mean(recent_scores) if recent_scores else 0.0
             improved = bool(recent_scores) and avg > best_avg
@@ -469,6 +557,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--render', type=int, default=1, help='1: show pygame chase camera, 0: headless (faster)')
     parser.add_argument('--segment', default=None, help="training start: full | S1 | S2 | S3 | mix (default mix)")
+    parser.add_argument('--mix', default=None, help='with --segment mix: shares of the start segments, e.g. "full:0.7,S1:0.3" '
+                        '(default: S1 0.3, S2 0.3, S3 0.2, full 0.2)')
     parser.add_argument('--port', type=int, default=2000)
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--name', default=None, help='short experiment name, e.g. ppo-base (folder: <time>_<machine>_<name>)')
@@ -483,6 +573,14 @@ if __name__ == '__main__':
     parser.add_argument('--reward', default=None, help='reward variant of gym_carla/envs/training.py (default base)')
     parser.add_argument('--target-kl', type=float, default=None,
                         help='stop the PPO epochs of an update early when approx_kl > 1.5 x this (default off, 0 = off)')
+    parser.add_argument('--lr', type=float, default=None, help=f'learning rate (default {learning_rate})')
+    parser.add_argument('--critic-warmup', type=int, default=None, help='first N updates train only the critic')
+    parser.add_argument('--critic-detach', type=int, default=None, help='1: the value loss does not change the shared encoder')
+    parser.add_argument('--critic-lr', type=float, default=None, help='learning rate of the critic head (default: --lr)')
+    parser.add_argument('--freeze-obs-norm', type=int, default=None, help='1: keep the pretrained observation normalization')
+    parser.add_argument('--bc-data', default=None, help='expert episodes (folder or a,b,c) for the imitation term')
+    parser.add_argument('--bc-coef', type=float, default=None, help='weight of the imitation term in the PPO loss (default 0 = off)')
+    parser.add_argument('--bc-steer-weight', type=float, default=None, help=f'steering weight inside the imitation term (default {bc_steer_weight})')
     args = parser.parse_args()
 
     main_train(args)

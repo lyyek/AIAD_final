@@ -1,0 +1,30 @@
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+previous model kept as models\agent_csteer_s_backup_20261212-145534.pth
+20261212-145534 | experiments/20261212-1308_local_csteer-s-il-ppo-safe4\checkpoints\update_20.pth -> agent_csteer_s\model.pth | exp 20261212-1308_local_csteer-s-il-ppo-safe4 update 20 steps 40960 | sha256 3190867c54c724dff1e1107f661503284c6ebb55c18542adbcc804b399fb473f
+now: python evaluate.py --agent agent_csteer_s
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+previous model kept as models\agent_csteer_s_backup_20261212-145804.pth
+20261212-145804 | experiments/20261212-1308_local_csteer-s-il-ppo-safe4\checkpoints\update_40.pth -> agent_csteer_s\model.pth | exp 20261212-1308_local_csteer-s-il-ppo-safe4 update 40 steps 81920 | sha256 9be1b37675ffb19ea35b7b21cca3b9915532c7e4b0c6516d9920aac7ec810036
+now: python evaluate.py --agent agent_csteer_s
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+previous model kept as models\agent_csteer_s_backup_20261212-150033.pth
+20261212-150033 | experiments/20261212-1308_local_csteer-s-il-ppo-safe4\checkpoints\update_60.pth -> agent_csteer_s\model.pth | exp 20261212-1308_local_csteer-s-il-ppo-safe4 update 60 steps 122880 | sha256 f602a431c422e0b7e87a9a9a896534fd4388069b064c245d54a185226c8824dc
+now: python evaluate.py --agent agent_csteer_s
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+previous model kept as models\agent_csteer_s_backup_20261212-150301.pth
+20261212-150301 | experiments/20261212-1308_local_csteer-s-il-ppo-safe4\checkpoints\update_80.pth -> agent_csteer_s\model.pth | exp 20261212-1308_local_csteer-s-il-ppo-safe4 update 80 steps 163840 | sha256 593c1e88833fca36ceaf26c8f6dbb926887398c32f5100a4d6b3db4712254365
+now: python evaluate.py --agent agent_csteer_s
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+previous model kept as models\agent_csteer_s_backup_20261212-150534.pth
+20261212-150534 | experiments/20261212-1308_local_csteer-s-il-ppo-safe4\checkpoints\update_100.pth -> agent_csteer_s\model.pth | exp 20261212-1308_local_csteer-s-il-ppo-safe4 update 100 steps 204800 | sha256 624cca8d62ac3b003b917bbfb6a0c76f1b2474de2b693dee858cfcca6f87dd64
+now: python evaluate.py --agent agent_csteer_s

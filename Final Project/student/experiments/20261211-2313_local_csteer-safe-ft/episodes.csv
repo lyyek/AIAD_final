@@ -1,0 +1,7 @@
+episode,update,total_steps,segment,score,steps,route_s,end_reason
+1,1,600,S3,-101.513,600,1022.3,time_over
+2,1,745,S2,-19.75,145,679.7,collision
+3,1,894,full,-31.527,149,205.9,collision
+4,1,1494,S3,-101.998,600,1031.3,time_over
+5,1,1647,S1,-30.539,153,205.6,collision
+6,2,2391,full,-160.344,744,191.3,too_slow

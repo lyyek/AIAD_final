@@ -3,8 +3,8 @@
 > 이 파일은 **현재 상태의 스냅샷**이다. 이력을 덧붙이지 말고 각 섹션을 최신 내용으로 고쳐 쓴다.
 > 과거 경과는 맨 아래 "최근 작업 로그"(최근 5개까지)와 git log, `EXPERIMENTS.md`에 남긴다.
 
-**마지막 작업:** 2026-12-11 17:00 · 로컬 PC (`local`) · Claude Code (VS Code)
-**마감까지:** 9일 (2026-12-20 23:59)
+**마지막 작업:** 2026-12-12 16:30 · 로컬 PC (`local`) · Claude Code (VS Code, 원격 세션에서 야간 자동 진행)
+**마감까지:** 8일 (2026-12-20 23:59)
 
 ---
 
@@ -12,156 +12,194 @@
 
 | PC | 실험 ID | 시작 | 예상 종료 | 상태 확인 방법 |
 |---|---|---|---|---|
-| **local** | **`20261211-1626_local_csteer-kl-stall`** (C-steer + `--target-kl 0.02 --reward stall`, 200 update, mix, seed 42) | 12-11 16:26 | 12-11 약 19:00 | 대시보드 http://127.0.0.1:8765, `experiments/<ID>/train.log` |
+| — | 없음 | | | |
 
-- 로컬 프로세스: python PID 33252 (별도 콘솔 창), CARLA 서버 `CarlaUE4-Win64-Shipping` PID 20116, 대시보드 서버 python PID 24536. 이 실험 폴더는 다른 PC에서 건드리지 않는다.
-- 중단되면 `python train_rl.py --agent agent_camlidar_steer --resume experiments/20261211-1626_local_csteer-kl-stall` (target_kl·reward는 체크포인트 설정에서 이어받음).
-- 17:00 기준 update 40/200: avg10 **+277.7 (best)**, approx_kl 0.018, clip_frac 0.20, std 0.31, 43–49 s/update. 지난 C-steer(`0911`)는 같은 시점(update 34–40)부터 무너졌으므로, **update 50–100에서 유지되는지가 target_kl 효과의 판단 기준**.
-- 주의: `stall` 보상은 S1 횡단보도 대기에도 벌점을 준다 (아래 §9). 이 실험은 "target_kl로 붕괴가 멈추는가"를 보는 용도.
-- 연구실 A 학습 (`*_lab_ppo-lidar-base`, 12-10 16:30경 시작, 약 1.5 h 후 사용자가 중단): 결과를 복사해 갔다고 했으나 로컬 PC에서 zip을 찾지 못함 (C:\Users\YE, D:, E: 검색). **위치 미확인** → 사용자 확인 대기.
+- 실행 중인 학습·평가 없음. 로컬 프로세스: CARLA 서버 `CarlaUE4-Win64-Shipping` PID 20116 (12-10부터 실행 중, 평가에 사용), 대시보드 python PID 24536.
+- 로컬 PC는 사용자가 집에서 원격으로 쓰므로 **끄기·재시작·로그아웃·VS Code 종료 금지**.
 
-**진행 상황 보기 (대시보드):** 프로젝트 conda 환경(로컬 `carla` / 연구실 `ye`)에서 `python "Final Project/tools/dashboard.py"` (저장소 루트 기준, 기본 포트 8765) → http://127.0.0.1:8765. 모든 `experiments/*/`의 CSV·`train.log`를 15초마다 다시 읽는다.
+**진행 상황 보기 (대시보드):** 프로젝트 conda 환경(로컬 `carla` / 연구실 `ye`)에서 `python "Final Project/tools/dashboard.py"` (저장소 루트 기준, 기본 포트 8765) → http://127.0.0.1:8765.
 
 ## 2. 프로젝트 목표와 현재 단계
 
 - 목표: RL이 포함된 end-to-end 정책으로 Town05 경로 1,185 m 완주 + S1/S2/S3 무충돌 → Driving Score 최대화. 보고서에 베이스라인 대비 Novelty 제시.
-- 채점: DS = RC × IP, RC = 통과 구간 수 / 3 (구간 끝 240 / 965 / 1,185 m), IP = 1 / (1 + 1.0·보행자 + 0.7·차량 + 0.6·정적 + 0.05·차선 이탈). 속도는 점수에 없음 (600 s 제한만). S1은 횡단보도 앞에서 멈추면 보행자가 비켜 줌, S2는 세 차선 모두 저속 차량(차선 변경 불가, 따라가기), S3는 차선 변경 필요.
-- **현재 단계: 4 (개선 실험) 진입.** 지금까지 최고 공식 점수: R3 A-steer **DS 9.26** (240 m 통과, 보행자 충돌, 차선 이탈 20).
-- 다음 방향 (사용자와 합의, 12-11): **IL(키보드 주행 데이터) → PPO 미세조정 + 보상 `safe`**. 그다음 후보: 벡터 frame stacking. γ 증가·LiDAR 범위 확대는 우선순위 낮음.
-- 단계 계획: 0 환경 → 1 로컬 환경 → 2 TODO 구현 → 3 베이스라인 학습·평가 → **4 개선(Novelty)** → 5 제출 점검·보고서.
+- 채점: DS = RC × IP, RC = 통과 구간 수 / 3 (구간 끝 240 / 965 / 1,185 m), IP = 1 / (1 + 1.0·보행자 + 0.7·차량 + 0.6·정적 + 0.05·차선 이탈). 속도는 점수에 없음 (600 s 제한만).
+- **현재 단계: 4 (개선 실험).** 방향: **규칙 기반 expert 데이터 → IL(BC + DAgger) → PPO 미세조정**.
+- 지금까지의 공식 점수:
+  - **IL만 (RL 미포함, 제출 불가): DS 100.00** — `il-expert`, `il-dagger1` 둘 다 3회 모두 완주·무위반.
+  - **RL 포함 최고: DS 100.00** — `csteer-s-il-ppo-safe3` (보상 `safe3`) update 20/40/60/80/100 모두 3회 완주·무위반, **update 20 과 update 100 은 30회 반복도 각각 30/30 회 100.00**. `csteer-s-il-ppo-safe4` (보상 `safe4`) 5개와 `csteer-s-il-ppo` (보상 `safe2`) 5개도 3회 평가는 모두 100.00 이지만 후보로 쓰지 않는다 (§9). 처음부터 PPO 한 것 중 최고는 `csteer-kl-stall` u200 DS 17.22.
+- **현재 제출 후보: `csteer-s-il-ppo-safe3` update 20** (`agent_csteer_s/model.pth`, sha256 562b3ed8…). 공식 평가 33회(3 + 30) 모두 DS 100.00, S1 구간 8회 통과, **행동 노이즈(std 0.3 / 0.06) 주행 100회 (S1 90 + 전체 코스 10) 에서 도로가 비기 전 출발 0회 · 충돌 0**. 같은 실행의 update 100 도 공식 평가 33회 모두 100.00 이지만 노이즈 S1 30회 중 4회 보행자가 남아 있는데 통과해서 뺐다. update 20 은 critic 워밍업 10 update 뒤 **PPO 로 actor 를 10 update (20,480 step) 학습**한 모델이다 → RL 비중이 작다는 점은 §12 의 결정 사항.
+- 과제 규정상 최종 정책에 RL이 포함돼야 하므로, 제출 후보는 PPO 미세조정을 거친 체크포인트 중에서 고른다. 기준은 공식 평가 DS와 **S1 정지 여유**(보행자와의 최소 간격) 둘 다.
 
 ## 3. 완료된 작업
 
-- 작업 환경: `student_original/`(읽기 전용, MANIFEST 69/69), 규칙·문서, 점검 도구(`tools/`), 권한 가드·스킬(`.claude/`), `.gitattributes`·`.gitignore`. 로컬 conda `carla`, CARLA `C:\CARLA_0.9.16`.
+- 작업 환경: `student_original/`(읽기 전용, MANIFEST 69/69), 규칙·문서, 점검 도구(`tools/`), 권한 가드·스킬(`.claude/`). 로컬 conda `carla`, CARLA `C:\CARLA_0.9.16`.
 - 학습 파이프라인: PPO, 실험 폴더(`config.json`·`code/`·`train.log`·CSV·체크포인트), `--resume`·`--max-hours`, `promote_model.py`, `--agent`, 대시보드.
-- 에이전트 폴더 (모두 pedal 초기 평균 0.5):
+- 에이전트 폴더:
 
   | 폴더 | 입력 | 행동 | 비고 |
   |---|---|---|---|
   | `agent/` (A) | lidar_2d + 상태 9 (obs 99), MLP | [pedal, 조향 변화율] | 스켈레톤 행동 형식 |
   | `agent_camlidar/` (C) | 카메라 60×80 + lidar + 상태 (obs 14,499), CNN | [pedal, 조향 변화율] | |
-  | `agent_steer/` (A-steer) | A와 같음 | [pedal, **조향각**] → `to_control()` dict | 초기 조향 std 0.15 |
-  | `agent_camlidar_steer/` (C-steer) | C와 같음 | [pedal, **조향각**] → dict | 초기 조향 std 0.15 |
+  | `agent_steer/` (A-steer) | A와 같음 | [pedal, **조향각**] → `to_control()` dict | DS 9.26 |
+  | `agent_camlidar_steer/` (C-steer) | C와 같음 | [pedal, 조향각] → dict | `model.pth` = `csteer-kl-stall` u200 (DS 17.22) |
+  | **`agent_csteer_s/` (C-steer-s)** | C-steer + **경로 진행 거리 `route_s` 위치 인코딩 13개** (obs 14,512), 헤드 256×2 | [pedal, 조향각] → dict | 초기 std 0.15 / 0.04. `model.pth` = `csteer-s-il-ppo-safe3` **update 20** (IL + PPO, DS 100) |
 
-- `train_rl.py`: `--reward {base,stall,safe}`, `--target-kl` (기본 꺼짐, 재개 시 체크포인트 값), 에이전트의 `to_control()`을 학습에서도 사용, `config.json`에 `reward`·`action`·`target_kl` 기록.
-- `training.py` 보상 변형: `stall`(1 m/s 미만 step당 −0.1), **`safe`**(아래 §4).
-- IL 준비: `collect_data.py --agent`, `train_il.py --agent` (조향각 라벨, 결과는 새 실험 폴더 + `il_config.json`).
-- 설계 설명 페이지 (아티팩트, 비공개): https://claude.ai/artifact/5Kxn8v6R6tcUqMeeoG5vSJ
+- **`collect_expert.py` (신규)**: 규칙 기반 expert로 데이터 자동 수집 (키보드 불필요). 과제 규정의 "규칙 기반 제어기는 데이터 수집용으로만 허용"에 해당하며, 에이전트 폴더는 이 파일을 쓰지 않는다. 기능: expert 주행 기록, 노이즈 주입(DART: 실행 행동만 흔들고 라벨은 expert), DAgger(`--policy`, `--beta`, `--learner-std`), `--check-eval`(expert의 공식 평가 점수).
+- `train_il.py`: 여러 데이터 폴더(`a,b,c`), 관측 자동 재구성, `--epochs`·`--lr`·`--steer-weight`, epoch별 경과 시간.
+- `train_rl.py`: `--reward {base,stall,safe,safe2,safe3,safe4}`, `--target-kl`, **미세조정 옵션** `--lr`, `--critic-lr`, `--critic-warmup`, `--critic-detach`, `--freeze-obs-norm`, `--bc-data`·`--bc-coef`·`--bc-steer-weight`, `--mix`. 모두 기본값은 꺼짐(기존 실행과 동작 동일), 값은 `config.json`에 기록되고 `--resume` 때 이어받는다.
+- **`tools/margin_probe.py` (신규, 측정 전용)**: 체크포인트를 결정적 정책으로 주행시키고 시뮬레이터에서 안전 여유(S1 정지 위치, 보행자와의 최소 간격, 보행자가 있는 동안의 서행 거리, expert 주행선과의 거리)를 읽는다. `--env eval` 이면 공식 코스, `--std` 로 행동 노이즈, `--mix full:1` 로 전체 코스. 에이전트 폴더와 무관.
+- 설계 설명 페이지 (아티팩트, 비공개): https://claude.ai/artifact/5Kxn8v6R6tcUqMeeoG5vSJ (IL → PPO 전환 전 내용)
 
 ## 4. 현재 모델·알고리즘 구조
 
-- 행동: 조향각 에이전트는 Gaussian(tanh 평균, 학습되는 log_std) → `to_control()`: pedal ≥ 0 → throttle, < 0 → brake, 조향각 → steer. 평가 시 평균.
-- PPO: lr 3e-4, γ 0.99, λ 0.95, clip 0.2, K_epoch 10, horizon 2048, minibatch 256, reward_scale 0.1, ent_coef 0, max_grad_norm 0.5, target_kl 선택(0.02 → approx_kl > 0.03이면 epoch 중단).
-- 보상 `base`: 진척 +1/m − 차선 이탈 5/회 − 0.1×|조향 변화|; 종료 goal +100, collision / too_slow(40 s에 5 m 미만) / route_deviation(30 m) −100, time_over 0.
-- 보상 `safe` (`training.py`): base + 진척 8 m/s 상한, **경로 앞 15 m 안에 장애물이 없을 때만** 정지 벌점 −0.1/step, 경로상 장애물까지 TTC < 3 s면 −2×(1 − TTC/3)/step, too_slow 60 s. 장애물 = 경로 30 m 안, 자차와 좌우 2 m 이내의 vehicle/walker/static.prop (시뮬레이터 정보, 보상 전용).
-- 학습 segment `mix`: S1 0.3, S2 0.3, S3 0.2, full 0.2.
+- **expert (데이터 수집 전용, `collect_expert.py`)**: 계획 차선 중심선을 pure pursuit으로 추종 + 간격 규칙으로 속도 결정. 시뮬레이터 정보(보행자·차량 위치, 지도)를 읽는다.
+  - 차선 계획: 출발 2차로 → 20 m에서 1차로 → 좌회전·고속도로·S2·S3 앞 두 폐쇄 구간까지 1차로 유지 → 1,100 m에서 2차로 (1차로 폐쇄 1,140 m 회피) → 종점.
+  - 속도: 순항 7 m/s, 곡선 4.5 m/s까지 감속, `v = 0.5 × (간격 − 6 m)`. 횡단보도에서는 도로 위 보행자까지 6 m 앞에 완전 정지 → 도로가 비면 출발.
+  - S2는 1차로 차량(20 km/h)이 950 m에서 제거될 때까지 따라잡지 않으므로 차선 변경 없이 통과.
+  - 모든 출력이 현재 상태만의 함수(타이머·기억 없음) → 어떤 상태에도 라벨을 붙일 수 있고(DAgger), 기억 없는 신경망이 모방 가능.
+- **C-steer-s 정책**: CNN(카메라) + 벡터(상태 9 + 진행 거리 13 + LiDAR 90) → actor / critic 헤드 (256×2, tanh). Gaussian(tanh 평균, 학습되는 log_std), 평가 시 평균. `route_s` 를 넣은 이유: 기준 경로가 341 m·765 m에서 차선을 바꾸므로 경로 오프셋만으로는 어느 차선이 맞는지 알 수 없다.
+- **IL**: 평균 행동과 expert 행동의 MSE (조향 오차 가중 10), Adam lr 1e-3 cosine.
+- **PPO 미세조정**: lr 3e-5 (critic 헤드 3e-4), target_kl 0.01, 처음 10 update는 critic만 학습(워밍업), critic 손실은 공유 CNN을 바꾸지 않음, 관측 정규화 고정, PPO 손실 + 2.0 × BC 손실(expert·DAgger 데이터). 그 외 γ 0.99, λ 0.95, clip 0.2, K_epoch 10, horizon 2048, minibatch 256, reward_scale 0.1.
+- 보상 (`training.py`): `base`(진척 +1/m − 차선 이탈 5/회 − 0.1×|조향 변화|, 종료 goal +100 / collision·too_slow·route_deviation −100), `stall`, `safe`, **`safe2`** = `safe` + ① 진척 보상 상한 7 m/s(expert 순항 속도; 더 빨리 달리면 return이 줄어듦) ② 도로 위에 보행자가 있는 동안은 자기 경로 밖이어도 대기 무벌점. expert의 행동이 보상의 최적점이 되도록 맞춘 것.
+  - **`safe3`** = `safe2` + 보행자 앞 속도 제한: 도로 위 보행자까지의 간격(앞범퍼 기준, 차선 무관)으로 허용 속도 `0.5 × (간격 − 7 m)` 를 정하고, 넘는 만큼 step당 0.3/(m/s) 벌점. `safe2` 는 다른 차선의 보행자 옆을 지나가도 진행 보상을 그대로 줘서, PPO 가 "기다리기"를 "비켜서 지나가기"로 바꿨다 (§9).
+  - **`safe4`** = `safe3` + 대기 보상: 도로 위 보행자(앞범퍼에서 15 m 이내) 앞에 완전히 서 있는 동안 step당 +0.7 (7 m/s 순항의 진행 보상과 같음). γ 0.99 에서는 보상 0 으로 12 s 를 기다리면 그 뒤의 가치가 30 % 로 깎인다는 점을 보완하려던 것. **결과: 효과 미확인** (§9) → 후보는 `safe3` 실행에서 골랐다.
+- 학습 segment: 미세조정은 `full 0.7 / S1 0.3`. (S2·S3 구간 시작점은 expert 주행선과 다른 차선이라 제외.)
 
 ## 5. 주요 수정 파일과 이유
 
 | 파일 | 변경 | 이유 |
 |---|---|---|
-| `agent/agent.py`, `agent_camlidar/agent.py` | pedal 초기 0.3 → 0.5 | 0.3은 CARLA 스로틀 문턱 아래 (상수 0.3 → 0.9 m/s, 0.5 → 15 m/s) |
-| `agent_steer/`, `agent_camlidar_steer/` (신규) | 조향각 직접 출력 + `to_control()` | 조향 변화율 노이즈가 누적돼 ±1 포화 → R3에서 return −85 → +127 |
-| `train_rl.py` | `--reward`, `--target-kl`, `to_control` 연동 | 보상 비교, C-steer 붕괴(approx_kl 0.04–0.16) 억제 |
-| `gym_carla/envs/training.py` | `stall`, `safe` 변형 (기본 `base` 그대로) | 정지 정책 방지, 평가 점수(완주·무충돌)에 맞춘 보상 |
-| `train_il.py` | `--agent`, 조향각 라벨, 실험 폴더 출력 | IL → PPO, agent의 model.pth 덮어쓰기 방지 |
-| `collect_data.py` | `--agent` | 카메라를 쓰는 에이전트의 센서까지 녹화 |
-| `tools/dashboard.html` | 눈금·코스 기준선(240/965/1,185 m) | 진행 확인 |
-| `CLAUDE.md` §6 | 옵션으로 고르는 변형(`--reward` 등)은 main에서 허용 | 학습 중 브랜치 전환 없이 비교 |
+| `agent/agent.py`, `agent_camlidar/agent.py` | pedal 초기 0.3 → 0.5 | 0.3은 CARLA 스로틀 문턱 아래 |
+| `agent_steer/`, `agent_camlidar_steer/` (신규) | 조향각 직접 출력 + `to_control()` | 조향 변화율 노이즈 누적 → ±1 포화 |
+| **`agent_csteer_s/` (신규)** | 진행 거리 입력, 헤드 2층, 작은 초기 std | IL → PPO용 변형 (§4) |
+| **`collect_expert.py` (신규)** | 규칙 기반 expert 수집·DAgger | 원격 작업으로 키보드 수집 불가, S1(정지 → 대기 → 출발)을 PPO 탐색으로 못 찾음 |
+| `train_il.py` | 여러 폴더, 관측 재구성, 조향 가중치, 대용량 처리 | expert 데이터 학습 |
+| `train_rl.py` | `--reward`, `--target-kl`, 미세조정 옵션, `--mix` | IL 모델을 망가뜨리지 않는 PPO |
+| `gym_carla/envs/training.py` | `stall`, `safe`, `safe2`, `safe3`, `safe4` 변형 (기본 `base` 그대로) | 평가 점수에 맞춘 보상 |
+| `collect_data.py` | `--agent` | 카메라 에이전트 센서 녹화 |
+| **`tools/margin_probe.py` (신규)** | 체크포인트의 안전 여유 측정 | 공식 평가 3회로는 S1 정지 붕괴가 안 보임 (§9) |
+| `CLAUDE.md` §6 | 옵션으로 고르는 변형은 main에서 허용 | 학습 중 브랜치 전환 없이 비교 |
 
-RELEASE·STRICT 파일 변경 없음 (`check_skeleton.py` OK / 경고 4: 각 agent 폴더 `training/` 비어 있음, 제출 전 처리).
+RELEASE·STRICT 파일 변경 없음 (`check_skeleton.py` OK / 경고 5: 각 agent 폴더 `training/` 비어 있음, 제출 전 처리).
+**커밋**: 12-12 에 위 신규·수정 파일과 실험 기록을 커밋했다 (사용자 요청). **push 는 하지 않음** (사용자 확인 후).
 
 ## 6. 학습 설정과 실행 명령 (`Final Project/student/`에서, conda 로컬 `carla` / 연구실 `ye`, CARLA 서버 먼저 실행)
 
 ```bash
 C:\CARLA_0.9.16\CarlaUE4.exe -RenderOffScreen      # 로컬 서버. 연구실: "C:\Users\ave\Desktop\CarlaUE4.exe" -RenderOffScreen
-# 데이터 수집 (키보드, pygame 창; 1 연습 / 2 녹화 / R 재시작 / ESC 종료)
-python collect_data.py --agent agent_camlidar_steer                 # 전체 코스
-python collect_data.py --agent agent_camlidar_steer --segment S1    # S1 | S2 | S3
-# IL → PPO
-python train_il.py --agent agent_camlidar_steer --data data --name il-csteer
-python evaluate.py --agent agent_camlidar_steer                     # (promote_model.py로 IL 모델을 올린 뒤)
-python train_rl.py --agent agent_camlidar_steer --pretrained experiments/<IL ID>/model.pth --name ft-csteer-safe --reward safe --target-kl 0.02 --segment mix --render 0
+# 1) expert 점검과 데이터 수집 (자동, 창 없음)
+python collect_expert.py --agent agent_csteer_s --check-eval 1 --verbose 1          # expert의 공식 평가 점수 (100이어야 함)
+python collect_expert.py --agent agent_csteer_s --episodes 30 --mix "full:0.4,S1:0.25,S2:0.15,S3:0.2" --noise 0.7 --out data/expert
+# 2) IL → 평가
+python train_il.py --agent agent_csteer_s --data data/expert --steer-weight 10 --name il-expert
+python promote_model.py experiments/<IL ID>/model.pth --agent agent_csteer_s
+python evaluate.py --agent agent_csteer_s
+# 3) DAgger (IL 정책이 PPO 탐색 노이즈를 얹고 주행, expert가 라벨) → 재학습
+python collect_expert.py --agent agent_csteer_s --policy experiments/<IL ID>/model.pth --beta 0.2 --learner-std 0.25,0.06 --episodes 18 --out data/dagger1
+python train_il.py --agent agent_csteer_s --data data/expert,data/dagger_probe,data/dagger1 --steer-weight 10 --epochs 35 --name il-dagger1
+# 4) PPO 미세조정
+python train_rl.py --agent agent_csteer_s --pretrained experiments/<IL ID>/model.pth --name csteer-s-il-ppo --reward safe2 \
+    --segment mix --mix "full:0.7,S1:0.3" --lr 3e-5 --critic-lr 3e-4 --target-kl 0.01 --critic-warmup 10 --critic-detach 1 \
+    --freeze-obs-norm 1 --bc-data data/expert,data/dagger_probe,data/dagger1 --bc-coef 2.0 --total-updates 100 --render 0
 # 재개 / 평가 / 점검
 python train_rl.py --agent <폴더> --resume experiments/<ID> [--max-hours H]
 python promote_model.py experiments/<ID> [best|last|update_<n>]      # agent 폴더 자동 판별, 기존 model.pth 백업
 python evaluate.py --agent <폴더>                                     # 공식 평가 3회
+python ../tools/margin_probe.py --ckpts u20=experiments/<ID>/checkpoints/update_20.pth,u40=...   # S1 구간 8회씩: 보행자와의 최소 간격, 정지 후 서행 거리
+python ../tools/margin_probe.py --std 0.3,0.06 --episodes 30 --ckpts ...                         # 행동 노이즈를 얹은 S1 30회 (전체 코스는 --mix "full:1")
 python "../tools/check_skeleton.py"
 ```
 
-속도 (로컬 2080 Ti, mix): A 계열 약 36–40 s/update, C 계열 43–49 s/update → C 200 update ≈ 2.7 h, 500 update ≈ 6.3 h. 평가 3회 ≈ 1–2 분(조기 종료 시).
+속도 (로컬 2080 Ti): 수집 약 50 step/s (30 에피소드 ≈ 10분), 공식 평가 3회 ≈ 2.5분(완주 시), PPO 48 s/update.
+**주의: 클라이언트가 없는 CARLA 서버는 계속 렌더링하며 GPU를 점유한다.** 그 상태에서 `train_il.py`를 돌리면 20배 느리다 (21분 ↔ 1분). IL 학습 중에는 서버 렌더링을 멈춘다: 서버에 접속해 `synchronous_mode=True`로 두고 tick을 보내지 않으면 되고, 끝나면 원래 설정으로 되돌린다 (이번에는 임시 스크립트로 처리, 저장소에는 없음).
 
 ## 7. 학습 결과와 체크포인트 위치
 
 | 실험 | 결과 | 체크포인트 (모두 로컬, git 제외) |
 |---|---|---|
-| R3 `20261211-0449_local_r3-steer` | **DS 9.26** (update 20) | `experiments/<ID>/checkpoints/` 6.5 MB, **`agent_steer/model.pth` = update 20** |
-| C-steer `20261211-0911_local_ppo-camlidar-steer` | DS 0 (update 13/20/30), 붕괴 | 140 MB, `agent_camlidar_steer/model.pth` = update 30 (평가용, 제출 후보 아님) |
-| C `20261210-1555`, R1, R2 | 실패 / 미평가 | 각 폴더 `checkpoints/` |
-| 연구실 A | 위치 미확인 | - |
+| **PPO 미세조정 `20261212-1021_local_csteer-s-il-ppo-safe3`** (보상 `safe3`) | **DS 100.00** (u20·u40·u60·u80·u100 각 3회, **u20 · u100 은 30회씩 추가**, 모두 완주·무위반). S1 구간 8회씩: 전부 통과, 보행자와의 최소 간격 6.5–6.7 m. 노이즈 주행: **u20 은 100회 중 0회**, u100 은 S1 30회 중 4회 도로가 비기 전 통과 | `experiments/<ID>/checkpoints/` (update_10…100). **`agent_csteer_s/model.pth` = update_20 (제출 후보)** |
+| PPO 미세조정 `20261212-1308_local_csteer-s-il-ppo-safe4` (보상 `safe4`) | DS 100.00 (u20·u40·u60·u80·u100 각 3회). S1 구간 8회씩 전부 통과. 노이즈 주행: u20 은 40회 중 1회, u100 은 40회 중 2회 도로가 비기 전 출발 → `safe3` 보다 낫다는 근거 없음 | `experiments/<ID>/checkpoints/` (update_10…100) |
+| PPO 미세조정 `20261212-0246_local_csteer-s-il-ppo` (보상 `safe2`) | DS 100.00 (u20·u40·u60·u80·u100 각 3회). S1 정지 여유는 u20–u60 만 IL 수준, u80·u100 은 무너짐 (§9) | `experiments/<ID>/checkpoints/` (update_10…100) |
+| IL `20261212-0240_local_il-dagger1` | **DS 100.00** (3회 완주·무위반). RL 미포함, PPO 시작점 | `experiments/<ID>/model.pth` |
+| IL `20261212-0202_local_il-expert` | **DS 100.00** (3회 완주·무위반). RL 미포함 | `experiments/<ID>/model.pth` |
+| `20261211-1626_local_csteer-kl-stall` | DS 17.22 (u200) — 처음부터 PPO 한 것 중 최고 | `agent_camlidar_steer/model.pth` = u200 |
+| `20261211-2315_local_csteer-safe-ft` | **DS 0.00** (u200, best u155) | `experiments/<ID>/checkpoints/` |
+| R3 `20261211-0449_local_r3-steer` | DS 9.26 (update 20) | `agent_steer/model.pth` = update 20 |
+| C-steer `0911`, C `1555`, R1, R2 | DS 0 / 미평가 | 각 폴더 `checkpoints/` |
 
-평가 로그: `experiments/<ID>/eval/*.log` (git 포함). PC 간 이동할 체크포인트 없음.
+데이터 (git 제외, `student/data/`): `expert/` 30 에피소드 965 MB, `dagger_probe/` 4, `dagger1/` 18. 수집·학습 로그 `data/logs/`.
+평가 로그: `experiments/<ID>/eval/*.log`.
 
 ## 8. 환경 상태 (PC별)
 
 | 항목 | 로컬 PC | 연구실 PC |
 |---|---|---|
 | `.machine.json` | 작성 완료 (`machine_id` local) | 12-10 작성 (`lab`), 공용 계정이라 클론과 함께 삭제했을 수 있음 |
-| conda 환경 | `carla`: Python 3.12.16, carla 0.9.16, torch 2.14.1+cu126, requirements | `ye` (`C:/Users/ave/anaconda3/envs/ye/python.exe`): Python 3.12.16, torch 2.14.1+cu126, requirements 설치 (12-10) |
-| 저장소 | `C:\Users\YE\Desktop\AIAD_final` | `C:\Users\ave\Desktop\RL_final_rpoject\yeoeun_20264232\AIAD_final` (사용 후 삭제 → 다시 clone, `docs/multi_pc_workflow.md` §6) |
+| conda 환경 | `carla`: Python 3.12.16, carla 0.9.16, torch 2.14.1+cu126, requirements | `ye` (`C:/Users/ave/anaconda3/envs/ye/python.exe`): Python 3.12.16, torch 2.14.1+cu126 |
+| 저장소 | `C:\Users\YE\Desktop\AIAD_final` | `C:\Users\ave\Desktop\RL_final_rpoject\yeoeun_20264232\AIAD_final` (사용 후 삭제 → 다시 clone) |
 | CARLA 0.9.16 | `C:\CARLA_0.9.16` | `C:\Users\ave\Desktop\CarlaUE4.exe` (전체 경로로 실행) |
 | GPU | RTX 2080 Ti 11 GB | RTX 4070 |
+
+로컬 PC 전원: 절전·최대 절전 꺼짐(AC). Windows Update 자동 재시작(00–08시)만 남은 위험 → §12.
 
 ## 9. 발견된 문제와 해결 여부
 
 | 문제 | 상태 |
 |---|---|
-| C(12-10)가 출발 지점 정지 정책으로 수렴 | 원인 확인: pedal 0.3 < 스로틀 문턱, 조향 변화율 노이즈 누적 → ±1 포화. 해결: pedal 0.5, 조향각 출력 (R3로 확인) |
-| **C-steer가 초반 avg10 +290 후 붕괴 → 정지 정책** (500 update) | 추정 원인: update 폭 과다(approx_kl 0.04–0.16, clip_frac 0.3–0.5) + 정지가 보상상 유리(too_slow −100은 할인 후 약 −2, 충돌은 즉시 −100). 대응 중: target_kl 0.02 + stall (§1) |
-| **학습 return과 공식 점수 불일치**: C-steer best(update 13, return +290)가 DS 0, R3(+202)는 DS 9.26 | 추정: best는 무작위 segment 10개 평균(S2·S3 시작이 점수를 끌어올림), 평가는 결정적 정책으로 처음부터. 대응: 체크포인트는 `evaluate.py`로 고른다. 후보: 학습 중 주기적 결정적 full 코스 평가 |
-| `stall` 보상이 S1 횡단보도 대기(정답 행동)에도 벌점 | 해결: `safe` 변형 (앞이 비었을 때만 정지 벌점). 현재 학습은 `stall` 사용 중 |
-| `safe` 첫 설계에서 보행자에게 돌진해도 step 보상 +0.44 | 해결: W_TTC 0.5 → 2.0, TTC_MIN 2 → 3 s (오프라인 테스트로 −0.83 확인) |
-| 평가 시 차선 이탈 20회 (R3, IP 절반) | 미해결: IL 데이터·`safe` 보상으로 개선 기대 |
-| lidar_2d가 S1 출발점에서 중앙값 7.3 m (도로변 물체 감지로 추정) | 미확인 |
+| PPO만으로는 S1(완전 정지 → 보행자 퇴장 대기 → 출발)을 못 찾음 (`csteer-kl-stall` DS 17.22, `csteer-safe-ft` DS 0) | **해결: expert 데이터 IL** (IL만으로 DS 100) |
+| `csteer-safe-ft`: `safe` 보상 미세조정에서 주행이 나빠짐 (S1·full은 출발 직후 25–45 m 이탈 또는 정지, S3는 첫 장애물 앞 정지) | 폐기. 추정 원인: 서행(creep)은 S1 정지 판정을 못 받아 보행자가 안 비킴 + 대기 무벌점 악용, 정적 장애물 TTC 벌점 |
+| 대기 중인 CARLA 서버가 GPU를 점유해 IL 학습이 20배 느림 | 해결: IL 학습 중 서버 렌더링 정지 (§6) |
+| IL 정책 + 탐색 노이즈 std 0.25/0.06 에서 S1 보행자 충돌 1회(full 7회 중), S3 구간 시작(3차로) 충돌 1회 | 완화: 초기 std 0.15/0.04, 해당 상태를 DAgger 데이터에 포함, PPO 학습에서 S2·S3 구간 시작 제외 |
+| **PPO 미세조정(`safe2`)을 오래 하면 S1 정지가 무너짐.** S1 구간 8회 측정(결정적 정책)에서 보행자와의 최소 간격 평균: IL 6.58 / u20 6.56 / u40 6.55 / u60 6.57 / u80 2.96 / u100 4.13 m. u80 은 4/8 회 보행자가 도로에 있는데 횡단보도 통과, u100 은 2/8 회 충돌. 횡단보도 앞에서 옆으로 최대 2.2 m 비켜 감. u60 은 공식 코스 추가 1회에서 보행자 충돌 (DS 46.51) | **부분 해결: 보상 `safe3`** (보행자 앞 속도 제한). 같은 설정에서 보상만 바꾼 `1021` 실행은 노이즈 없이는 u100 까지 S1 8/8 통과, 최소 간격 6.5–6.7 m, 도로가 비기 전 출발 0회, 학습 중 충돌 0. **그러나 행동 노이즈(std 0.3 / 0.06) S1 30회에서 u100 은 4회 보행자가 남아 있는데 통과** (IL · u20 은 0회). 할인(γ 0.99) 때문이라고 보고 대기 보상을 준 **`safe4` 도 해결하지 못함**: 노이즈 주행에서 u100 은 40회 중 2회, u20 도 40회 중 1회 도로가 비기 전 출발 (충돌 0). 표본이 작아 `safe3` 와 구분되지 않는다. 학습 중 bc_loss 가 0.001 → 0.006 으로 계속 커지는 것(= expert 행동에서 멀어짐)이 두 실행 공통. **대응: PPO 를 짧게 한 `safe3` u20 을 후보로 사용** (노이즈 100회 중 0회, IL 과 같은 수준). 미세조정을 길게 해도 유지되게 하는 방법은 미해결 (§11-3) |
+| **공식 평가 3회로는 위 문제가 안 보임** (15회 모두 DS 100). 평가는 완전히 결정적이지 않다: 같은 모델의 주행 시간이 187–195 s 로 달라지고, 드물게 실패가 섞인다 | 대응: 체크포인트는 공식 평가 + S1 정지 여유 측정으로 고르고, 최종 후보는 공식 평가를 더 많이 반복한다 |
+| 학습 return과 공식 점수 불일치 | 대응: 체크포인트는 `evaluate.py`로 고른다 |
+| C(12-10) 정지 정책, C-steer(12-11) 붕괴 | 원인 확인·대응 완료 (pedal 0.5, 조향각 출력, target_kl) |
+| lidar_2d가 S1 출발점에서 중앙값 7.3 m | 미확인 (점수 영향 없음) |
 
 ## 10. 검증 완료 / 미검증
 
-**검증 완료**
-- CARLA 실행: R1–R3(50 update), C-steer(500 update) 학습; C-steer·A-steer 1 update 스모크; `--target-kl`·`--reward stall` 실제 학습에서 config·출력 확인 (approx_kl 0.011–0.018 유지).
-- `evaluate.py` 3회: R3 update 20 (DS 9.26), C-steer update 13/20/30 (DS 0).
-- 오프라인(서버 없이): `safe` 보상 13개 상황(가짜 env), `train_il.py` 합성 데이터로 A·A-steer·C-steer 학습 → 공식 `Agent` 로드·`act()`·`--pretrained` 형식, 기본 출력 폴더 생성.
-- `check_skeleton.py` OK (MANIFEST 69/69).
+**검증 완료 (CARLA 실행)**
+- expert 공식 평가 1회: DS 100.00 (194 s, 위반 0). expert 수집 30 에피소드 전부 완주.
+- `evaluate.py` 3회: `il-expert` 100.00, `il-dagger1` 100.00, **`csteer-s-il-ppo-safe3` u20·u40·u60·u80·u100 각 100.00**, `csteer-s-il-ppo-safe4` u20·u40·u60·u80·u100 각 100.00, `csteer-s-il-ppo` u20·u40·u60·u80·u100 각 100.00, `csteer-safe-ft` u200·best 0.00, `csteer-kl-stall` u200 17.22.
+- **`evaluate.py --runs 30`: `csteer-s-il-ppo-safe3` u20 → 30/30 회 DS 100.00** (193–195 s), **u100 → 30/30 회 DS 100.00** (189–193 s).
+- S1 정지 여유 측정 (`tools/margin_probe.py`, 학습 환경 S1 구간 8회, 결정적 정책): `safe2` 실행의 IL + 체크포인트 5개 (§9), `safe3` · `safe4` 실행의 체크포인트 5개씩 (전부 8/8). `safe2` 체크포인트는 공식 코스 추가 1회씩: u60 만 DS 46.51, 나머지 100.
+- 행동 노이즈(std 0.3 / 0.06) 측정: S1 30회씩 (IL, `safe2` u20, `safe3` u20·u100, `safe4` u20·u100), `safe3` u20 은 seed 를 바꿔 60회 더, 전체 코스 10회씩 (IL, `safe3` u20, `safe4` u20·u100). 전부 완주 · 충돌 0. 도로가 비기 전 출발: IL 0/40, `safe3` u20 0/100, `safe4` u20 1/40, `safe4` u100 2/40, `safe3` u100 4/30. 전체 코스 40회에서 앞차와의 최소 간격 38 m 이상, expert 주행선과의 최대 거리 1.73 m 이하.
+- IL 정책 + 노이즈(std 0.2/0.05) full 4회 전부 무충돌 완주 (학습 환경).
+- PPO 미세조정 명령: 스모크 3 update (워밍업 → PPO 전환, BC 손실, `--mix`, `safe2`) 후 본 실행 시작.
+
+**검증 완료 (오프라인)**
+- 주행선(지도 파일): 차선 이탈 0, 폐쇄 구간과 3.5 m 이상. 미세조정 옵션 단위 테스트(워밍업은 critic만 변경, `--critic-lr` 그룹, optimizer 상태 재로드). 보상 변형 4종 가짜 env 비교(`safe` 동작 불변 확인). `check_skeleton.py` OK (MANIFEST 69/69).
 
 **미검증**
-- `safe` 보상의 CARLA 실주행 (장애물 판정이 S1 보행자·S2 차량·S3 콘에서 실제로 맞는지, `get_actors()` 매 step 비용).
-- `collect_data.py --agent agent_camlidar_steer` 실제 녹화, `train_il.py` 실데이터, IL → `--pretrained` PPO.
-- 현재 학습의 최종 결과, `--max-hours` 종료, Ctrl+C 후 재개.
-- 연구실 PC의 A 결과.
+- 다른 시드에서 IL·PPO 재현성 (지금까지 seed 42 한 번씩).
+- 다른 PC·GPU 에서의 점수 (카메라 렌더링이 달라질 수 있음). 채점 환경과 가장 가까운 확인은 연구실 PC 평가.
+- S2·S3 구간만 따로 뗀 안전 여유 측정은 안 함 (노이즈 전체 코스 40회와 공식 평가에서 위반 0 인 것만 확인).
+- `--resume`으로 미세조정 실행 재개 (옵션 이어받기는 코드상 구현, 실제 재개는 안 해 봄).
+- 연구실 PC(RTX 4070)에서의 재현.
 
 ## 11. 다음 작업 (우선순위)
 
-1. **[로컬, 19:00경] `csteer-kl-stall` 종료 확인 → 분석** (`/experiment-analysis`): 붕괴 여부(update 50–200의 return, too_slow 비율, approx_kl). 체크포인트 몇 개(best, update 50/100/150/200)를 `evaluate.py` 3회로 평가. [평가 실행 시 승인 필요]
-2. **[로컬, 서버가 빈 뒤] `safe` 보상 CARLA 확인**: 짧은 스모크(1–2 update)로 장애물 판정·속도 확인. [승인 필요]
-3. **[사용자] 키보드 주행 데이터 수집**: `python collect_data.py --agent agent_camlidar_steer` 전체 코스 3–5회 + `--segment S1`·`S3` 몇 회씩 (약 1 시간, 1회 약 190 MB, `data/`는 git 제외).
-   요령: S1 횡단보도 앞 완전 정지 후 출발, S2 차선 유지하며 앞차 따라가기, S3 장애물 전 미리 차선 변경, 차선 이탈 금지.
-4. **IL 학습 → 평가 → PPO 미세조정** (`--pretrained`, `--reward safe`, `--target-kl 0.02`). [승인 필요]
-   미세조정 대책 후보(Novelty 재료): critic 워밍업(처음 N update는 critic만), 작은 초기 std, PPO + BC 보조 손실. 아직 미구현.
-5. (선택) 연구실 PC에서 A-steer 장기 학습 → C-steer와 카메라 유무 비교. 연구실 명령은 §6 + `docs/multi_pc_workflow.md` §6.
-6. (후보) 벡터 frame stacking, 학습 중 주기적 결정적 평가.
-7. 제출 전: 각 agent 폴더 `training/`에 학습 코드 사본, `make_submission.py`.
+1. **연구실 PC 에서 제출 후보 재확인**: `agent_csteer_s/model.pth` (`safe3` u20, sha256 562b3ed8…) 를 옮겨 `evaluate.py` 3회 이상. GPU 가 달라도 DS 100 인지 본다.
+2. **보고서용 비교 실험 (Novelty)** — 사용자 승인 후. 각 100 update ≈ 80분: ① BC 보조 손실 없이(`--bc-coef 0`), ② critic 워밍업 없이, ③ `route_s` 입력 없는 C-steer에 같은 IL. (보상 `safe2` / `safe3` / `safe4` 비교는 완료.)
+3. (선택, 사용자 승인 후) PPO 를 길게 해도 S1 정지가 유지되게 하는 실험. 후보: `--bc-coef` 를 키워 expert 행동에서 덜 멀어지게, 학습 주행에 행동 노이즈 구간을 넣어 PPO 가 흔들린 상태에서도 벌점을 받게, γ 를 0.995 이상으로. 판정은 노이즈 S1 측정 (도로가 비기 전 출발 횟수).
+4. 강건성: 다른 시드로 IL·PPO 재학습 (seed 42 결과가 우연이 아닌지).
+5. 제출 전: `agent_csteer_s/` → 제출 폴더명 `agent/` 구성 확인, `training/`에 학습 코드 사본(`collect_expert.py`, `train_il.py`, `train_rl.py`, `training.py`), `make_submission.py`, `/compliance-check`.
+6. push (사용자 확인 후).
 
 ## 12. 결정이 필요한 사항 / 사용자 확인 대기
 
-- 연구실 A 결과 zip의 위치 (복사해 간 곳).
+- **expert 사용 방식 확인**: 규칙 기반 expert가 시뮬레이터 정보(보행자·차량 위치)를 읽어 데이터를 만든다. README §10 "Rule-based controllers only for collecting training data"에 해당한다고 판단해 진행했다. 최종 정책은 `sensors`만 입력받는 신경망이고 PPO 학습을 거친다. 조교 확인이 필요하다고 보면 문의.
+- **Windows Update 일시 중지** (설정 → Windows 업데이트 → 업데이트 일시 중지): 야간 자동 재시작 방지. 관리자 권한이 필요해 사용자가 직접.
+- **제출 후보의 RL 비중**: 지금 후보(`safe3` u20)는 PPO 로 actor 를 10 update 만 학습했다. 더 오래 학습한 u100 (90 update) 도 공식 평가 33회 모두 100.00 이지만 노이즈 측정에서 약하다. "RL 포함" 요건을 더 분명히 하려면 u40–u80 을 노이즈 측정해 더 뒤 체크포인트를 고를 수 있다 (측정만, 체크포인트당 약 9분).
+- push 시점 (커밋은 12-12 에 함).
 - 연구실 → 로컬 zip 이동 매체 (USB / InPrivate 클라우드).
-- IL 데이터를 어느 PC에서 수집할지 (로컬은 학습 종료 후 가능).
 
 ---
 
 ## 최근 작업 로그 (최근 5개만 유지, 오래된 것부터 삭제)
 
-- 2026-12-10 · local · A(`agent/`, lidar) / C(`agent_camlidar/`, 카메라+lidar CNN) 구현, `--agent` 옵션. 단위·스모크·평가 경로 검증.
-- 2026-12-10 · local · 브랜치 규칙 확정, `code/` 사본·`train.log` 추가, 진행 대시보드 작성. C 본 학습 시작 (15:55).
-- 2026-12-11 · local · C 실패 원인 진단(스로틀 문턱·조향 변화율 누적), pedal 0.5, `--reward stall`, `agent_steer/`·`agent_camlidar_steer/`. R1–R3 비교: 조향각 직접 출력만 효과 (avg10 −85 → +127).
-- 2026-12-11 · local · R3 평가 DS 9.26. C-steer 500 update: 초반 +290 후 붕괴, 평가 DS 0. `--target-kl` 추가, `csteer-kl-stall` 시작 (16:26).
-- 2026-12-11 · local · IL → PPO 방향 결정. `safe` 보상, `train_il.py`·`collect_data.py --agent` 구현 (오프라인 테스트만). 설계 도식 아티팩트 작성.
+- 2026-12-12 · local · `train_rl.py` 미세조정 옵션·`--mix`, 보상 `safe2` 추가. `csteer-s-il-ppo` (IL → PPO, 100 update) 시작 (02:46).
+- 2026-12-12 · local · `csteer-s-il-ppo` 종료: 5개 체크포인트 모두 공식 DS 100.00. 추가 측정에서 u60 이후 S1 정지 붕괴 확인 → 제출 후보 u20, 보상 `safe3` 추가, `csteer-s-il-ppo-safe3` 시작 (10:21).
+- 2026-12-12 · local · `csteer-s-il-ppo-safe3` 종료: 5개 체크포인트 모두 공식 DS 100.00, S1 정지 유지 (8/8, 최소 간격 6.5–6.7 m). u100 공식 평가 30회 30/30. `agent_csteer_s/model.pth` = `safe3` u100. `tools/margin_probe.py` 추가.
+- 2026-12-12 · local · 노이즈 측정에서 `safe3` u100 의 약점 확인 (4/30 회 보행자 통과). 보상 `safe4` (대기 보상) 추가, `csteer-s-il-ppo-safe4` 시작 (13:08).
+- 2026-12-12 · local · `csteer-s-il-ppo-safe4` 종료: 5개 체크포인트 모두 공식 DS 100.00 이지만 노이즈 측정에서 `safe3` 보다 낫지 않음. `safe3` u20 공식 평가 30회 30/30, 노이즈 100회 중 실패 0 → **제출 후보 = `safe3` u20**. 커밋.

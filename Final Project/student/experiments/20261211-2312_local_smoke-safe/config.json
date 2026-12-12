@@ -1,0 +1,60 @@
+{
+ "exp_id": "20261211-2312_local_smoke-safe",
+ "name": "smoke-safe",
+ "machine": "local",
+ "agent": "agent_camlidar_steer",
+ "parent": null,
+ "resumed_from": null,
+ "pretrained": "experiments/20261211-1626_local_csteer-kl-stall/checkpoints/update_200.pth",
+ "segment": "S1",
+ "reward": "safe",
+ "action": "pedal_steer_angle",
+ "seed": 42,
+ "total_updates": 3,
+ "horizon": 512,
+ "hyperparameters": {
+  "learning_rate": 0.0003,
+  "gamma": 0.99,
+  "lmbda": 0.95,
+  "eps_clip": 0.2,
+  "K_epoch": 10,
+  "minibatch_size": 256,
+  "vf_coef": 0.5,
+  "ent_coef": 0.0,
+  "max_grad_norm": 0.5,
+  "reward_scale": 0.1,
+  "target_kl": 0.02
+ },
+ "obs_dim": 14499,
+ "sensors": [
+  {
+   "name": "camera",
+   "type": "sensor.camera.rgb",
+   "x": 1.3,
+   "z": 2.3,
+   "pitch": -5,
+   "attributes": {
+    "image_size_x": 160,
+    "image_size_y": 120,
+    "fov": 90
+   }
+  },
+  {
+   "name": "lidar",
+   "type": "lidar_2d"
+  }
+ ],
+ "run": {
+  "started": "2026-12-11 23:12:40",
+  "machine": "local",
+  "git": {
+   "commit": "3e2f6dd",
+   "dirty": true
+  },
+  "command": "train_rl.py --agent agent_camlidar_steer --pretrained experiments/20261211-1626_local_csteer-kl-stall/checkpoints/update_200.pth --reward safe --target-kl 0.02 --segment S1 --horizon 512 --total-updates 3 --render 0 --name smoke-safe",
+  "python": "3.12.16",
+  "torch": "2.14.1+cu126",
+  "device": "cuda"
+ },
+ "max_hours": null
+}

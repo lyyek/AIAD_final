@@ -1,0 +1,36 @@
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+connecting to Carla server...
+INFO:  Found the required file in cache!  Carla/Maps/Nav/Town05.bin 
+Carla server connected! (server 0.9.16)
+INFO:  Found the required file in cache!  Carla/Maps/TM/Town05.bin 
+C:\Users\YE\miniconda3\envs\carla\Lib\site-packages\gym\core.py:317: DeprecationWarning: [33mWARN: Initializing wrapper in old step API which returns one bool instead of two. It is recommended to set `new_step_api=True` to use new step API. This will be the default behaviour in future.[0m
+  deprecation(
+C:\Users\YE\miniconda3\envs\carla\Lib\site-packages\gym\wrappers\step_api_compatibility.py:39: DeprecationWarning: [33mWARN: Initializing environment in old step API which returns one bool instead of two. It is recommended to set `new_step_api=True` to use new step API. This will be the default behaviour in future.[0m
+  deprecation(
+Run 1 | Driving Score   9.95 | RC  33.33 | IP 0.2985 | pedestrian 1 vehicle 1 static 1 lane 1 | no_progress (94 s)
+      collision  pedestrian: walker.pedestrian.0017
+      collision  vehicle: vehicle.mercedes.coupe_2020
+      collision  static: static.guardrail
+ERROR: failed to destroy actor 702532 : unable to destroy actor: not found 
+ERROR: failed to destroy actor 702533 : unable to destroy actor: not found 
+ERROR: failed to destroy actor 702543 : unable to destroy actor: not found 
+ERROR: failed to destroy actor 702544 : unable to destroy actor: not found 
+Run 2 | Driving Score  31.75 | RC 100.00 | IP 0.3175 | pedestrian 2 vehicle 0 static 0 lane 3 | goal (50 s)
+      collision  pedestrian: walker.pedestrian.0016
+      collision  pedestrian: walker.pedestrian.0006
+ERROR: failed to destroy actor 702643 : unable to destroy actor: not found 
+ERROR: failed to destroy actor 702644 : unable to destroy actor: not found 
+ERROR: failed to destroy actor 702652 : unable to destroy actor: not found 
+ERROR: failed to destroy actor 702653 : unable to destroy actor: not found 
+Run 3 | Driving Score   9.95 | RC  33.33 | IP 0.2985 | pedestrian 1 vehicle 1 static 1 lane 1 | no_progress (93 s)
+      collision  pedestrian: walker.pedestrian.0016
+      collision  vehicle: vehicle.mercedes.coupe_2020
+      collision  static: static.guardrail
+ERROR: failed to destroy actor 702753 : unable to destroy actor: not found 
+ERROR: failed to destroy actor 702754 : unable to destroy actor: not found 
+ERROR: failed to destroy actor 702763 : unable to destroy actor: not found 
+----------------------------------------
+Mean Driving Score (3 runs): 17.22
+----------------------------------------

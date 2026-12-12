@@ -1,0 +1,73 @@
+{
+ "exp_id": "20261212-0245_local_smoke-il-ft",
+ "name": "smoke-il-ft",
+ "machine": "local",
+ "agent": "agent_csteer_s",
+ "parent": null,
+ "resumed_from": null,
+ "pretrained": "experiments/20261212-0240_local_il-dagger1/model.pth",
+ "segment": "mix",
+ "reward": "safe2",
+ "action": "pedal_steer_angle",
+ "seed": 7,
+ "total_updates": 3,
+ "horizon": 512,
+ "hyperparameters": {
+  "learning_rate": 3e-05,
+  "gamma": 0.99,
+  "lmbda": 0.95,
+  "eps_clip": 0.2,
+  "K_epoch": 10,
+  "minibatch_size": 256,
+  "vf_coef": 0.5,
+  "ent_coef": 0.0,
+  "max_grad_norm": 0.5,
+  "reward_scale": 0.1,
+  "target_kl": 0.01
+ },
+ "obs_dim": 14512,
+ "sensors": [
+  {
+   "name": "camera",
+   "type": "sensor.camera.rgb",
+   "x": 1.3,
+   "z": 2.3,
+   "pitch": -5,
+   "attributes": {
+    "image_size_x": 160,
+    "image_size_y": 120,
+    "fov": 90
+   }
+  },
+  {
+   "name": "lidar",
+   "type": "lidar_2d"
+  }
+ ],
+ "run": {
+  "started": "2026-12-12 02:45:23",
+  "machine": "local",
+  "git": {
+   "commit": "3e2f6dd",
+   "dirty": true
+  },
+  "command": "train_rl.py --agent agent_csteer_s --pretrained experiments/20261212-0240_local_il-dagger1/model.pth --name smoke-il-ft --reward safe2 --segment mix --mix full:0.7,S1:0.3 --lr 3e-5 --critic-lr 3e-4 --target-kl 0.01 --critic-warmup 1 --critic-detach 1 --freeze-obs-norm 1 --bc-data data/dagger_probe --bc-coef 2.0 --horizon 512 --total-updates 3 --render 0 --seed 7",
+  "python": "3.12.16",
+  "torch": "2.14.1+cu126",
+  "device": "cuda"
+ },
+ "max_hours": null,
+ "mix": {
+  "full": 0.7,
+  "S1": 0.3
+ },
+ "finetune": {
+  "critic_warmup": 1,
+  "critic_detach": true,
+  "critic_lr": 0.0003,
+  "freeze_obs_norm": true,
+  "bc_coef": 2.0,
+  "bc_steer_weight": 10.0,
+  "bc_data": "data/dagger_probe"
+ }
+}
