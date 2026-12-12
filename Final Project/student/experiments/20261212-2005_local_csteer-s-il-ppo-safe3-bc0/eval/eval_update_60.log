@@ -1,0 +1,17 @@
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+connecting to Carla server...
+INFO:  Found the required file in cache!  Carla/Maps/Nav/Town05.bin 
+Carla server connected! (server 0.9.16)
+INFO:  Found the required file in cache!  Carla/Maps/TM/Town05.bin 
+C:\Users\YE\miniconda3\envs\carla\Lib\site-packages\gym\core.py:317: DeprecationWarning: [33mWARN: Initializing wrapper in old step API which returns one bool instead of two. It is recommended to set `new_step_api=True` to use new step API. This will be the default behaviour in future.[0m
+  deprecation(
+C:\Users\YE\miniconda3\envs\carla\Lib\site-packages\gym\wrappers\step_api_compatibility.py:39: DeprecationWarning: [33mWARN: Initializing environment in old step API which returns one bool instead of two. It is recommended to set `new_step_api=True` to use new step API. This will be the default behaviour in future.[0m
+  deprecation(
+Run 1 | Driving Score 100.00 | RC 100.00 | IP 1.0000 | pedestrian 0 vehicle 0 static 0 lane 0 | goal (185 s)
+Run 2 | Driving Score 100.00 | RC 100.00 | IP 1.0000 | pedestrian 0 vehicle 0 static 0 lane 0 | goal (185 s)
+Run 3 | Driving Score 100.00 | RC 100.00 | IP 1.0000 | pedestrian 0 vehicle 0 static 0 lane 0 | goal (186 s)
+----------------------------------------
+Mean Driving Score (3 runs): 100.00
+----------------------------------------
