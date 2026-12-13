@@ -1,0 +1,23 @@
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+connecting to Carla server...
+INFO:  Found the required file in cache!  Carla/Maps/Nav/Town05.bin 
+Carla server connected! (server 0.9.16)
+INFO:  Found the required file in cache!  Carla/Maps/TM/Town05.bin 
+C:\Users\YE\miniconda3\envs\carla\Lib\site-packages\gym\core.py:317: DeprecationWarning: [33mWARN: Initializing wrapper in old step API which returns one bool instead of two. It is recommended to set `new_step_api=True` to use new step API. This will be the default behaviour in future.[0m
+  deprecation(
+C:\Users\YE\miniconda3\envs\carla\Lib\site-packages\gym\wrappers\step_api_compatibility.py:39: DeprecationWarning: [33mWARN: Initializing environment in old step API which returns one bool instead of two. It is recommended to set `new_step_api=True` to use new step API. This will be the default behaviour in future.[0m
+  deprecation(
+bc10-u80   ep  1 | full | goal            | steps 2000 | s end   1182 | stop s 197.6 | ped gap  6.6 | creep  0.8 | v clear 0.1 | veh gap  46.8 | max off 0.87 | 55 s
+bc10-u80   ep  2 | full | goal            | steps 2071 | s end   1182 | stop s 195.8 | ped gap  6.6 | creep  2.6 | v clear 0.0 | veh gap  52.2 | max off 0.66 | 107 s
+bc10-u80   ep  3 | full | goal            | steps 2029 | s end   1182 | stop s 195.4 | ped gap  6.6 | creep  3.1 | v clear 0.0 | veh gap  47.5 | max off 0.62 | 158 s
+bc10-u80   ep  4 | full | goal            | steps 1996 | s end   1182 | stop s 196.5 | ped gap  6.3 | creep  2.2 | v clear 0.0 | veh gap  50.3 | max off 0.55 | 209 s
+bc10-u80   ep  5 | full | goal            | steps 2025 | s end   1182 | stop s 195.3 | ped gap  6.3 | creep  3.4 | v clear 0.0 | veh gap  51.3 | max off 0.61 | 260 s
+bc10-u80   ep  6 | full | goal            | steps 1977 | s end   1182 | stop s 198.4 | ped gap  6.6 | creep  0.0 | v clear 0.1 | veh gap  50.4 | max off 0.73 | 310 s
+bc10-u80   ep  7 | full | goal            | steps 2007 | s end   1182 | stop s 197.1 | ped gap  6.5 | creep  1.5 | v clear 0.1 | veh gap  48.4 | max off 0.67 | 360 s
+bc10-u80   ep  8 | full | goal            | steps 2002 | s end   1182 | stop s 196.5 | ped gap  6.6 | creep  1.9 | v clear 0.0 | veh gap  49.6 | max off 0.59 | 411 s
+bc10-u80   ep  9 | full | goal            | steps 1983 | s end   1182 | stop s 195.9 | ped gap  6.5 | creep  2.6 | v clear 0.0 | veh gap  53.3 | max off 0.61 | 460 s
+bc10-u80   ep 10 | full | goal            | steps 2033 | s end   1182 | stop s 195.4 | ped gap  6.7 | creep  3.0 | v clear 0.0 | veh gap  51.0 | max off 0.60 | 512 s
+
+bc10-u80   full | ok 10 / 10 | ped gap mean  6.5 min  6.3 | creep mean  2.1 max  3.4 | v clear max 0.1 | max off mean 0.65 max 0.87
