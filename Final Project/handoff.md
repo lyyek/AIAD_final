@@ -49,6 +49,7 @@
 - `train_rl.py`: `--reward {base,stall,safe,safe2,safe3,safe4}`, `--target-kl`, **미세조정 옵션** `--lr`, `--critic-lr`, `--critic-warmup`, `--critic-detach`, `--freeze-obs-norm`, `--bc-data`·`--bc-coef`·`--bc-steer-weight`, `--mix`. 모두 기본값은 꺼짐(기존 실행과 동작 동일), 값은 `config.json`에 기록되고 `--resume` 때 이어받는다.
 - **`tools/margin_probe.py` (신규, 측정 전용)**: 체크포인트를 결정적 정책으로 주행시키고 시뮬레이터에서 안전 여유(S1 정지 위치, 보행자와의 최소 간격, 보행자가 있는 동안의 서행 거리, expert 주행선과의 거리)를 읽는다. `--env eval` 이면 공식 코스, `--std` 로 행동 노이즈, `--mix full:1` 로 전체 코스. 에이전트 폴더와 무관.
 - 설계 설명 페이지 (아티팩트, 비공개): https://claude.ai/artifact/5Kxn8v6R6tcUqMeeoG5vSJ (IL → PPO 전환 전 내용)
+- **실험 해설 페이지** (12-13, 배경지식 없는 독자용): `docs/experiments_explained.html` — 실험 1–14 의 목적 · 설계 · 결과 · 해석, 코스 그림, 용어 풀이, 후보 비교. 같은 내용의 아티팩트 (비공개): https://claude.ai/artifact/N7r9s1LN895Jqym44Hpw8d . 새 실험을 하면 이 파일도 고친다.
 
 ## 4. 현재 모델·알고리즘 구조
 
@@ -81,7 +82,7 @@
 | `CLAUDE.md` §6 | 옵션으로 고르는 변형은 main에서 허용 | 학습 중 브랜치 전환 없이 비교 |
 
 RELEASE·STRICT 파일 변경 없음 (`check_skeleton.py` OK / 경고 5: 각 agent 폴더 `training/` 비어 있음, 제출 전 처리).
-**커밋·push**: 12-12 에 위 신규·수정 파일과 실험 기록을 (`88c6d8a`), 12-13 에 BC 계수 실험 두 개의 폴더와 기록을 (`3f34b6e`), `bc10` 추가 노이즈 측정과 후보 재확인 기록을 (`798d277`) 커밋하고 push 했다 (모두 사용자 요청). **그 뒤의 변경은 아직 커밋 전**: `bc10` u80 확인 측정 로그 (`experiments/20261212-1805_…-bc10/eval/margin_s1_noise_u80_seed11.log`, `margin_full_noise_u80.log`, `eval_update_80_runs30.log`, `promote.log`) 와 `EXPERIMENTS.md`·`handoff.md`.
+**커밋·push**: 12-12 에 위 신규·수정 파일과 실험 기록을 (`88c6d8a`), 12-13 에 BC 계수 실험 두 개의 폴더와 기록을 (`3f34b6e`), `bc10` 추가 노이즈 측정과 후보 재확인 기록을 (`798d277`) 커밋하고 push 했다 (모두 사용자 요청). `bc10` u80 확인 측정 기록은 `4d2c558` 로 커밋·push 했다. **그 뒤의 변경은 아직 커밋 전**: `docs/experiments_explained.html` (신규) 와 `handoff.md`.
 
 ## 6. 학습 설정과 실행 명령 (`Final Project/student/`에서, conda 로컬 `carla` / 연구실 `ye`, CARLA 서버 먼저 실행)
 
@@ -186,7 +187,7 @@ python "../tools/check_skeleton.py"
 3. (선택, 사용자 승인 후) PPO 를 길게 해도 S1 정지가 유지되게 하는 실험. BC 계수는 클수록 나았으나 (0 → 2 → 10 에서 10 → 4 → 1 회) 0 이 되지 않았다. 남은 후보: 학습 주행에 행동 노이즈 구간을 넣어 PPO 가 흔들린 상태에서도 벌점을 받게, BC 데이터에 더 큰 노이즈(std 0.3)의 DAgger 주행을 추가, γ 를 0.995 이상으로. `bc10` u40–u100 노이즈 측정은 끝냈다 (§9): 실패 2/180 으로 적지만 `safe3` u20 보다 낫다는 근거는 없어 후보를 바꾸지 않았다.
 4. 강건성: 다른 시드로 IL·PPO 재학습 (seed 42 결과가 우연이 아닌지).
 5. 제출 전: `agent_csteer_s/` → 제출 폴더명 `agent/` 구성 확인, `training/`에 학습 코드 사본(`collect_expert.py`, `train_il.py`, `train_rl.py`, `training.py`), `make_submission.py`, `/compliance-check`.
-6. `bc10` u80 확인 측정 로그와 기록을 커밋·push (사용자 확인 후).
+6. 실험 해설 페이지 (`docs/experiments_explained.html`) 와 `handoff.md` 를 커밋·push (사용자 확인 후).
 
 ## 12. 결정이 필요한 사항 / 사용자 확인 대기
 

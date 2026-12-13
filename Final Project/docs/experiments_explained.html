@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CARLA 자율주행 강화학습 실험 해설</title>
+<meta name="claude:search" content="CARLA 시뮬레이터에서 자율주행 정책을 강화학습으로 학습시킨 실험 14개를 순서대로 정리한 해설 문서. 실험마다 무엇을 보려고 했는지, 실험 설계, 결과, 해석을 카드로 보여 주고, 점수 변화와 보행자 앞 정지 여유를 차트와 표로 설명한다. 배경지식이 없는 독자를 위한 코스 그림과 용어 풀이가 있다. 실험 보고서, 실험 노트, 연구 기록 요약.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* layout: one reading column (max 940px). Each experiment is a card with a 2x2 grid: goal / design / result / reading. */
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --ink: #191919;
+  --muted: #5f646b;
+  --line: #e1e4e8;
+  --accent: #1b64be;
+  --accent-soft: #e9f1fc;
+  --good: #0aac23;
+  --warn: #fbb315;
+  --crit: #dc3c3d;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --cell: #e2e4e7;
+  --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0d0e10;
+    --surface: #191919;
+    --ink: #efefef;
+    --muted: #a3a8ae;
+    --line: #2e3136;
+    --accent: #6aabf1;
+    --accent-soft: #172638;
+    --good: #0aac23;
+    --warn: #fbb315;
+    --crit: #dc3c3d;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --grid: #303030;
+    --axis: #474747;
+    --cell: #34373b;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0d0e10;
+  --surface: #191919;
+  --ink: #efefef;
+  --muted: #a3a8ae;
+  --line: #2e3136;
+  --accent: #6aabf1;
+  --accent-soft: #172638;
+  --good: #0aac23;
+  --warn: #fbb315;
+  --crit: #dc3c3d;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --grid: #303030;
+  --axis: #474747;
+  --cell: #34373b;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.75;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.wrap { max-width: 940px; margin: 0 auto; padding: 0 20px 96px; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible, [tabindex]:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+p { margin: 0; }
+h1, h2, h3, h4 { margin: 0; text-wrap: balance; line-height: 1.35; }
+code { font-family: var(--font-mono); font-size: 0.86em; overflow-wrap: anywhere; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+strong { font-weight: 600; }
+
+/* ---------- page head ---------- */
+.page-head { padding: 56px 0 28px; display: flex; flex-direction: column; gap: 14px; }
+.eyebrow { font-family: var(--font-mono); font-size: 13px; color: var(--muted); letter-spacing: 0.02em; }
+h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 700; letter-spacing: -0.01em; }
+.lede { font-size: 18px; max-width: 40em; color: var(--ink); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 10px; }
+.fact { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.fact-label { font-size: 13px; color: var(--muted); }
+.fact-value { font-size: 26px; font-weight: 600; line-height: 1.25; }
+.fact-note { font-size: 13px; color: var(--muted); }
+
+/* ---------- toc ---------- */
+.toc { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
+.toc h2 { font-size: 14px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+.toc ol { margin: 0; padding: 0; list-style: none; columns: 2 260px; column-gap: 32px; counter-reset: toc; }
+.toc li { counter-increment: toc; padding: 3px 0; break-inside: avoid; }
+.toc li::before { content: counter(toc, decimal-leading-zero); font-family: var(--font-mono); font-size: 13px; color: var(--muted); margin-right: 10px; }
+.toc a { text-decoration: none; }
+.toc a:hover { text-decoration: underline; }
+
+/* ---------- sections ---------- */
+.sec { padding-top: 64px; display: flex; flex-direction: column; gap: 20px; }
+.sec-head { display: flex; flex-direction: column; gap: 6px; border-top: 2px solid var(--ink); padding-top: 14px; }
+.sec-no { font-family: var(--font-mono); font-size: 13px; color: var(--accent); font-weight: 500; }
+.sec h2 { font-size: 26px; font-weight: 700; }
+.sec h3 { font-size: 19px; font-weight: 600; }
+.prose { max-width: 41em; display: flex; flex-direction: column; gap: 12px; }
+.para { max-width: 41em; }
+.prose ul, .prose ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+.callout { background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0; padding: 14px 18px; max-width: 46em; display: flex; flex-direction: column; gap: 6px; }
+.callout-title { font-size: 13px; font-weight: 600; color: var(--accent); }
+.callout ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; }
+
+/* ---------- chips ---------- */
+.chip { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 1px 11px 1px 9px; font-size: 13px; font-weight: 500; white-space: nowrap; line-height: 1.7; }
+.chip::before { content: ""; width: 9px; height: 9px; background: var(--muted); border-radius: 50%; flex: none; }
+.chip.good::before { background: var(--good); }
+.chip.warn::before { background: var(--warn); border-radius: 1px; transform: rotate(45deg); }
+.chip.bad::before { background: var(--crit); border-radius: 1px; }
+
+/* ---------- tables ---------- */
+.tbl-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; line-height: 1.6; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { font-size: 13px; font-weight: 600; color: var(--muted); background: var(--bg); white-space: nowrap; }
+tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+tbody th { font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.low { font-weight: 600; }
+.low::before { content: "▼ "; color: var(--crit); font-size: 0.8em; }
+.tbl-note { font-size: 13px; color: var(--muted); max-width: 52em; }
+
+/* ---------- glossary ---------- */
+.gloss { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin: 0; }
+.gloss > div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.gloss dt { font-weight: 600; }
+.gloss dt span { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); font-weight: 400; margin-left: 6px; }
+.gloss dd { margin: 0; font-size: 15px; }
+
+/* ---------- figures ---------- */
+figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.fig-title { font-size: 16px; font-weight: 600; }
+.fig-sub { font-size: 13px; color: var(--muted); margin-top: -10px; }
+figcaption { font-size: 14px; color: var(--muted); max-width: 52em; }
+.svg-scroll { overflow-x: auto; }
+.svg-scroll svg { display: block; max-width: 100%; height: auto; }
+.svg-scroll svg.wide { min-width: 720px; }
+.svg-scroll svg.mid { min-width: 520px; }
+svg text { font-family: var(--font-body); fill: currentColor; }
+svg .t-muted { fill: var(--muted); }
+svg .t-strong { font-weight: 600; }
+details.tv { font-size: 14px; }
+details.tv summary { cursor: pointer; color: var(--accent); width: fit-content; }
+details.tv .tbl-wrap { margin-top: 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.key-line { width: 18px; height: 0; border-top: 2px solid; display: inline-block; }
+.key-box { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+/* bars */
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar-row { display: grid; grid-template-columns: minmax(180px, 300px) 1fr; gap: 4px 16px; align-items: center; border-radius: 6px; }
+.bar-label { font-size: 14px; line-height: 1.45; }
+.bar-label small { display: block; color: var(--muted); font-size: 12.5px; }
+.bar-track { display: flex; align-items: center; gap: 8px; border-left: 1px solid var(--axis); padding: 4px 0; min-width: 0; }
+.bar { height: 18px; width: calc((100% - 4.4em) * var(--v) / 100); background: var(--series-1); border-radius: 0 4px 4px 0; flex: none; }
+.bar-val { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .bar-row { grid-template-columns: 1fr; } }
+
+/* waffles */
+.waffles { display: flex; flex-wrap: wrap; gap: 20px 40px; }
+.waffle { display: flex; flex-direction: column; gap: 8px; border-radius: 6px; }
+.waffle-title { font-size: 14px; font-weight: 600; }
+.waffle-grid { display: grid; grid-template-columns: repeat(10, 14px); gap: 2px; }
+.c { width: 14px; height: 14px; border-radius: 3px; background: var(--cell); display: block; position: relative; }
+.c.f { background: var(--crit); }
+.c.x::after { content: "×"; position: absolute; inset: 0; color: #ffffff; font-size: 13px; line-height: 14px; text-align: center; font-style: normal; font-weight: 700; }
+.waffle-val { font-size: 14px; }
+.waffle-val b { font-size: 22px; font-weight: 600; }
+.waffle-note { font-size: 12.5px; color: var(--muted); margin-top: -6px; }
+
+/* ---------- steps (pipeline) ---------- */
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: flex; flex-direction: column; }
+.steps li { counter-increment: step; position: relative; padding: 0 0 18px 46px; }
+.steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--surface); font-family: var(--font-mono); font-size: 14px; font-weight: 500; display: flex; align-items: center; justify-content: center; }
+.steps li::after { content: ""; position: absolute; left: 14.5px; top: 34px; bottom: 2px; width: 1px; background: var(--axis); }
+.steps li:last-child { padding-bottom: 0; }
+.steps li:last-child::after { display: none; }
+.step-name { font-weight: 600; }
+.step-io { font-size: 13px; color: var(--muted); }
+
+/* ---------- experiment cards ---------- */
+.stage-q { font-size: 17px; font-weight: 500; max-width: 41em; }
+.exp { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.exp-head { padding: 16px 20px 14px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--line); }
+.exp-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.exp-no { font-family: var(--font-mono); font-size: 13px; color: var(--accent); font-weight: 500; }
+.exp h3 { font-size: 18px; flex: 1 1 260px; }
+.exp-meta { font-size: 13px; color: var(--muted); }
+.exp-grid { display: grid; grid-template-columns: 1fr 1fr; }
+.exp-cell { padding: 14px 20px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; border-bottom: 1px solid var(--line); min-width: 0; }
+.exp-cell:nth-child(odd) { border-right: 1px solid var(--line); }
+.exp-cell:nth-last-child(-n+2) { border-bottom: 0; }
+.exp-cell h4 { font-size: 12.5px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
+.exp-cell ul { margin: 0; padding-left: 1.15em; display: flex; flex-direction: column; gap: 3px; }
+.exp-cell.read { background: var(--accent-soft); }
+@media (max-width: 720px) {
+  .exp-grid { grid-template-columns: 1fr; }
+  .exp-cell:nth-child(odd) { border-right: 0; }
+  .exp-cell:nth-last-child(2) { border-bottom: 1px solid var(--line); }
+}
+.exps { display: flex; flex-direction: column; gap: 16px; }
+
+/* ---------- tooltip ---------- */
+#tip { position: fixed; z-index: 10; max-width: 280px; background: var(--ink); color: var(--bg); font-size: 13px; line-height: 1.5; padding: 7px 10px; border-radius: 6px; pointer-events: none; white-space: pre-line; }
+#tip[hidden] { display: none; }
+.foot { margin-top: 64px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); max-width: 52em; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="page-head">
+  <div class="eyebrow">실험 기록 · 2026-12-10 ~ 12-13 · 문서 기준일 2026-12-13</div>
+  <h1>CARLA 자율주행 강화학습 실험 해설</h1>
+  <p class="lede">가상 도시에서 차를 스스로 운전하는 신경망을 만들며 나흘 동안 진행한 실험 14개를 순서대로 정리했습니다. 실험마다 무엇을 보려고 했는지, 어떻게 설계했는지, 결과가 어땠는지, 그 결과를 어떻게 읽었는지를 적었습니다.</p>
+  <div class="facts">
+    <div class="fact"><span class="fact-label">현재 최고 공식 점수</span><span class="fact-value">100.00</span><span class="fact-note">100점 만점 (Driving Score)</span></div>
+    <div class="fact"><span class="fact-label">후보 모델의 공식 평가</span><span class="fact-value">36회 모두 100</span><span class="fact-note">완주, 충돌·차선 이탈 0</span></div>
+    <div class="fact"><span class="fact-label">학습 실행</span><span class="fact-value">14회</span><span class="fact-note">강화학습 12회, 모방학습 2회</span></div>
+    <div class="fact"><span class="fact-label">아직 확인 못 한 것</span><span class="fact-value">다른 PC · 시드</span><span class="fact-note">모든 측정이 PC 한 대, 시드 하나</span></div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="목차">
+  <h2>목차</h2>
+  <ol>
+    <li><a href="#summary">한눈에 보기</a></li>
+    <li><a href="#background">과제 배경</a></li>
+    <li><a href="#terms">용어 풀이</a></li>
+    <li><a href="#measure">점수를 재는 세 가지 방법</a></li>
+    <li><a href="#roadmap">전체 흐름</a></li>
+    <li><a href="#stage1">1단계 · 강화학습만으로</a></li>
+    <li><a href="#stage2">2단계 · 시범을 보고 배우기</a></li>
+    <li><a href="#stage3">3단계 · 강화학습으로 다듬기</a></li>
+    <li><a href="#stage4">4단계 · 무엇이 정지를 지키는가</a></li>
+    <li><a href="#conclusion">종합 결론</a></li>
+    <li><a href="#all-runs">전체 실험 표</a></li>
+  </ol>
+</nav>
+
+<!-- ================================================================ 01 -->
+<section class="sec" id="summary">
+  <div class="sec-head"><span class="sec-no">01</span><h2>한눈에 보기</h2></div>
+  <div class="prose">
+    <p>결론부터 말하면, <strong>강화학습만으로는 17점이 한계였고, 사람이 짠 운전 프로그램의 시범을 먼저 따라 배운 뒤 강화학습으로 다듬는 방식으로 100점에 도달했습니다.</strong></p>
+    <ul>
+      <li><strong>가장 어려운 곳은 횡단보도였습니다.</strong> 보행자 앞에서 완전히 멈추고, 길이 빌 때까지 기다렸다가 출발해야 합니다. 강화학습의 시행착오로는 이 행동을 끝내 찾지 못했습니다.</li>
+      <li><strong>시범을 따라 배우면 바로 100점이 나왔습니다.</strong> 다만 과제 규정상 최종 모델에는 강화학습이 포함돼야 해서, 이 모델을 강화학습의 출발점으로 썼습니다.</li>
+      <li><strong>강화학습을 오래 할수록 횡단보도 정지가 조금씩 무너졌습니다.</strong> 공식 평가 점수는 계속 100점이라 보이지 않았고, 따로 만든 측정으로 찾아냈습니다.</li>
+      <li><strong>정지를 지키는 핵심은 "시범을 계속 복습시키는 항"이었습니다.</strong> 이 항을 빼면 공식 점수가 100점에서 77 – 84점으로 떨어졌습니다.</li>
+    </ul>
+  </div>
+
+  <figure>
+    <div class="fig-title">접근 방식별 공식 Driving Score</div>
+    <div class="fig-sub">공식 평가 3회 평균, 100점 만점</div>
+    <div class="bars" role="group" aria-label="접근 방식별 공식 Driving Score 막대 그래프">
+      <div class="bar-row" tabindex="0" data-tip="실험 4 · 공식 DS 9.26&#10;경로의 1/3만 통과, 충돌로 감점">
+        <div class="bar-label">강화학습만, LiDAR 입력<small>실험 4</small></div>
+        <div class="bar-track"><span class="bar" style="--v:9.26"></span><span class="bar-val">9.26</span></div>
+      </div>
+      <div class="bar-row" tabindex="0" data-tip="실험 5 · 공식 DS 0.00&#10;학습이 중간에 무너짐">
+        <div class="bar-label">강화학습만, 카메라 추가<small>실험 5</small></div>
+        <div class="bar-track"><span class="bar" style="--v:0"></span><span class="bar-val">0.00</span></div>
+      </div>
+      <div class="bar-row" tabindex="0" data-tip="실험 6 · 공식 DS 17.22&#10;강화학습만 쓴 것 중 최고">
+        <div class="bar-label">강화학습만, 카메라 + 학습 안정화<small>실험 6</small></div>
+        <div class="bar-track"><span class="bar" style="--v:17.22"></span><span class="bar-val">17.22</span></div>
+      </div>
+      <div class="bar-row" tabindex="0" data-tip="실험 7 · 공식 DS 0.00&#10;보상을 바꿔 이어 학습했더니 주행이 나빠짐">
+        <div class="bar-label">강화학습만, 보상 수정 후 이어 학습<small>실험 7</small></div>
+        <div class="bar-track"><span class="bar" style="--v:0"></span><span class="bar-val">0.00</span></div>
+      </div>
+      <div class="bar-row" tabindex="0" data-tip="실험 8 · 9 · 공식 DS 100.00&#10;강화학습이 없어 규정상 제출 불가">
+        <div class="bar-label">모방학습만 (강화학습 없음, 제출 불가)<small>실험 8 · 9</small></div>
+        <div class="bar-track"><span class="bar" style="--v:100"></span><span class="bar-val">100.00</span></div>
+      </div>
+      <div class="bar-row" tabindex="0" data-tip="실험 10–13 · 공식 DS 100.00&#10;현재 제출 후보가 여기에 속함">
+        <div class="bar-label">모방학습 → 강화학습 미세조정<small>실험 10 – 13</small></div>
+        <div class="bar-track"><span class="bar" style="--v:100"></span><span class="bar-val">100.00</span></div>
+      </div>
+    </div>
+    <figcaption>강화학습만 쓴 네 번의 시도는 17점을 넘지 못했고, 모방학습을 넣은 뒤로는 100점입니다. 실험 1 – 3은 공식 평가를 하지 않아 그래프에 없습니다.</figcaption>
+  </figure>
+</section>
+
+<!-- ================================================================ 02 -->
+<section class="sec" id="background">
+  <div class="sec-head"><span class="sec-no">02</span><h2>과제 배경</h2></div>
+  <div class="prose">
+    <p><strong>CARLA</strong>는 자율주행 연구용 운전 시뮬레이터입니다. 가상 도시에 차, 보행자, 센서가 있고, 프로그램이 핸들과 페달을 조작합니다. 이 과제는 CARLA의 정해진 코스 1,185 m를 <strong>신경망이 스스로 운전해</strong> 끝까지 가게 만드는 것입니다.</p>
+    <p>신경망은 차에 달린 센서 값(전방 카메라 영상, 주변 거리를 재는 LiDAR, 속도 같은 차량 상태)만 보고 매 순간 두 숫자를 냅니다. 하나는 가속·제동, 하나는 조향입니다.</p>
+  </div>
+
+  <figure>
+    <div class="fig-title">코스와 세 가지 장애 상황</div>
+    <div class="svg-scroll">
+      <svg class="wide" viewBox="0 0 1000 200" role="img" aria-label="코스는 1,185 미터이고 세 구간으로 나뉜다. 207 미터 지점에 횡단보도, 545에서 965 미터 사이에 저속 차량, 1,050, 1,095, 1,140 미터에 차로를 막는 장애물이 있다.">
+        <text x="26" y="50" font-size="12" class="t-muted">출발 0 m</text>
+        <text x="974" y="50" font-size="12" text-anchor="end" class="t-muted">도착 1,185 m</text>
+        <text x="121" y="76" font-size="12.5" text-anchor="middle" class="t-strong">구간 1 · 0–240 m</text>
+        <text x="508" y="76" font-size="12.5" text-anchor="middle" class="t-strong">구간 2 · 240–965 m</text>
+        <text x="886" y="76" font-size="12.5" text-anchor="middle" class="t-strong">구간 3 · 965–1,185 m</text>
+        <rect x="26" y="88" width="191" height="24" rx="3" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-opacity="0.35"/>
+        <rect x="219" y="88" width="578" height="24" rx="3" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-opacity="0.35"/>
+        <rect x="799" y="88" width="175" height="24" rx="3" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-opacity="0.35"/>
+        <!-- S1 crosswalk at 207 m -->
+        <rect x="188" y="84" width="7" height="32" rx="2" style="fill:var(--accent)"/>
+        <text x="197" y="140" font-size="12.5" text-anchor="end" class="t-strong">S1 횡단보도 · 약 207 m</text>
+        <text x="197" y="158" font-size="12" text-anchor="end" class="t-muted">보행자가 계속 건너며 길을 막음</text>
+        <text x="197" y="175" font-size="12" text-anchor="end" class="t-muted">앞에 멈춰 서면 비켜 줌</text>
+        <!-- S2 slow traffic 545-965 m -->
+        <line x1="462" y1="124" x2="798" y2="124" stroke="currentColor" stroke-width="1.5"/>
+        <line x1="462" y1="119" x2="462" y2="129" stroke="currentColor" stroke-width="1.5"/>
+        <line x1="798" y1="119" x2="798" y2="129" stroke="currentColor" stroke-width="1.5"/>
+        <text x="630" y="146" font-size="12.5" text-anchor="middle" class="t-strong">S2 저속 차량 · 약 545–965 m</text>
+        <text x="630" y="164" font-size="12" text-anchor="middle" class="t-muted">세 차로 모두 시속 15–22 km로 달리는 차</text>
+        <!-- S3 static obstacles at 1050 / 1095 / 1140 m -->
+        <rect x="864" y="92" width="5" height="16" fill="currentColor"/>
+        <rect x="900" y="92" width="5" height="16" fill="currentColor"/>
+        <rect x="936" y="92" width="5" height="16" fill="currentColor"/>
+        <text x="974" y="146" font-size="12.5" text-anchor="end" class="t-strong">S3 고장 차와 콘</text>
+        <text x="974" y="164" font-size="12" text-anchor="end" class="t-muted">약 1,050 · 1,095 · 1,140 m</text>
+        <text x="974" y="181" font-size="12" text-anchor="end" class="t-muted">2 → 3 → 1차로를 차례로 막음</text>
+      </svg>
+    </div>
+    <figcaption>코스는 세 구간으로 나뉘고 구간마다 장애 상황이 하나씩 있습니다. 이 문서의 실험 대부분은 파란색으로 표시한 S1 횡단보도와 씨름한 기록입니다.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <h3>점수는 어떻게 매기나</h3>
+    <p>점수 이름은 <strong>Driving Score (DS)</strong>이고 100점 만점입니다. 두 값을 곱합니다.</p>
+    <ul>
+      <li><strong>경로 완주율</strong>: 세 구간 중 끝까지 통과한 구간의 비율. 한 구간만 통과하면 33.3, 모두 통과하면 100입니다.</li>
+      <li><strong>위반 감점</strong>: 사고가 없으면 1이고, 사고가 날 때마다 작아집니다. 계산식은 1 ÷ (1 + 1.0 × 보행자 충돌 + 0.7 × 차량 충돌 + 0.6 × 정지 물체 충돌 + 0.05 × 차선 이탈)입니다.</li>
+    </ul>
+    <p>빠르게 달린다고 점수가 오르지는 않습니다. 한 번의 주행이 600초를 넘지만 않으면 됩니다.</p>
+  </div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>주행 결과 예시</th><th class="num">Driving Score</th></tr></thead>
+      <tbody>
+        <tr><td>완주, 위반 없음</td><td class="num">100.0</td></tr>
+        <tr><td>완주, 차선 이탈 1회</td><td class="num">95.2</td></tr>
+        <tr><td>완주, 보행자 충돌 1회</td><td class="num">50.0</td></tr>
+        <tr><td>구간 3(S3) 앞에서 멈춤</td><td class="num">66.7</td></tr>
+        <tr><td>구간 2(S2) 앞에서 멈춤</td><td class="num">33.3</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="prose">
+    <h3>지켜야 하는 규정</h3>
+    <ul>
+      <li><strong>강화학습이 반드시 포함돼야 합니다.</strong> 모방학습으로 먼저 학습시키는 것은 허용되지만, 최종 모델은 강화학습을 거쳐야 합니다.</li>
+      <li><strong>신경망이 센서 입력에서 바로 행동을 내야 합니다.</strong> "앞에 물체가 12 m 안에 있으면 브레이크" 같은 사람이 쓴 운전 규칙을 최종 모델에 넣으면 안 됩니다.</li>
+      <li><strong>사람이 짠 운전 프로그램은 학습 데이터를 모으는 용도로만 쓸 수 있습니다.</strong> 2단계의 expert가 여기에 해당합니다.</li>
+      <li>성적은 Driving Score 순위 80 %와 보고서의 새로운 시도 20 %로 정해집니다.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================================ 03 -->
+<section class="sec" id="terms">
+  <div class="sec-head"><span class="sec-no">03</span><h2>용어 풀이</h2></div>
+  <p class="para">뒤에서 반복해 나오는 말들입니다. 운전 연수에 빗대어 읽으면 쉽습니다.</p>
+  <dl class="gloss">
+    <div><dt>강화학습 <span>RL</span></dt><dd>정답을 알려 주지 않고 점수(보상)만 주면서, 시행착오로 점수가 높아지는 행동을 찾게 하는 학습 방법. 강사 없이 혼자 몰아 보며 배우는 것과 같습니다.</dd></div>
+    <div><dt>보상 <span>reward</span></dt><dd>학습 중 매 순간 신경망에 주는 점수. 앞으로 가면 더하고, 충돌하거나 차선을 벗어나면 뺍니다. 사람이 설계하며, 어떻게 설계하느냐에 따라 배우는 행동이 달라집니다.</dd></div>
+    <div><dt>PPO</dt><dd>이 과제에서 쓴 강화학습 알고리즘. "주행해서 경험을 모은다 → 그 경험으로 신경망을 조금 고친다"를 반복합니다. 한 번에 너무 많이 바뀌지 않게 제한하는 것이 특징입니다.</dd></div>
+    <div><dt>update와 체크포인트 <span>u20, u100 …</span></dt><dd>PPO의 반복 한 번(2,048 step 주행 후 신경망 수정)이 update 1회입니다. 체크포인트는 학습 도중 저장한 모델이고, <code>u20</code>은 update 20회를 마친 시점의 모델입니다.</dd></div>
+    <div><dt>모방학습 <span>IL, BC</span></dt><dd>잘하는 운전자의 시범(이 상황에서 이렇게 조작했다)을 모아 두고, 신경망이 그대로 따라 하게 학습하는 방법. 강사의 운전을 보고 따라 하는 것과 같습니다.</dd></div>
+    <div><dt>expert</dt><dd>시범을 보여 주는 운전자. 여기서는 사람이 규칙으로 짠 운전 프로그램입니다. 시뮬레이터 내부 정보(보행자의 정확한 위치 등)를 볼 수 있어 완벽하게 운전하지만, 규정상 데이터 수집에만 씁니다.</dd></div>
+    <div><dt>DAgger</dt><dd>신경망이 직접 운전하게 하고, 그때 만난 상황마다 "expert라면 이렇게 했다"는 정답을 달아 다시 학습시키는 방법. 학생이 직접 몰고 강사가 옆에서 바로잡아 주는 것과 같습니다.</dd></div>
+    <div><dt>미세조정 <span>fine-tuning</span></dt><dd>이미 학습된 모델에서 시작해 조금만 더 학습시키는 것. 여기서는 모방학습으로 만든 모델을 PPO로 더 학습시키는 것을 말합니다.</dd></div>
+    <div><dt>BC 보조 손실 <span>계수 0 / 2 / 10</span></dt><dd>강화학습을 하는 동안에도 expert 시범과 다르게 행동하면 벌점을 주는 항. 혼자 연습하면서도 강사의 시범을 계속 복습하는 셈입니다. 계수가 클수록 시범에 더 강하게 붙잡아 둡니다.</dd></div>
+    <div><dt>시드 <span>seed</span></dt><dd>학습의 무작위 요소를 정하는 숫자. 같은 설정이라도 시드가 다르면 결과가 조금 달라질 수 있습니다. 이 문서의 모든 학습은 시드 42 하나로 했습니다.</dd></div>
+  </dl>
+</section>
+
+<!-- ================================================================ 04 -->
+<section class="sec" id="measure">
+  <div class="sec-head"><span class="sec-no">04</span><h2>점수를 재는 세 가지 방법</h2></div>
+  <p class="para">처음에는 공식 평가만 썼습니다. 그런데 3단계에서 공식 점수가 100점인데도 실제로는 위험하게 운전하는 모델이 나왔고, 그래서 두 가지 측정을 더 만들었습니다. 실험 결과를 읽을 때 어느 방법으로 잰 숫자인지가 중요합니다.</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>방법</th><th>어떻게 재나</th><th>무엇을 알려 주나</th></tr></thead>
+      <tbody>
+        <tr><th>공식 평가</th><td>과제에서 준 평가 프로그램으로 전체 코스를 3회 주행해 평균을 냅니다. 중요한 모델은 30회까지 반복했습니다.</td><td>실제 채점에 쓰이는 점수. 모델을 고르는 최종 기준입니다.</td></tr>
+        <tr><th>S1 정지 여유 측정</th><td>횡단보도 구간만 8회 주행시키고, 시뮬레이터에서 보행자와 차 사이의 가장 가까웠던 거리를 읽습니다.</td><td>충돌은 안 했더라도 얼마나 아슬아슬했는지. expert는 6.6 m 앞에서 멈춥니다.</td></tr>
+        <tr><th>노이즈 측정</th><td>신경망이 낸 가속과 조향 값에 일부러 무작위 흔들림을 얹고 횡단보도 구간을 30회(또는 전체 코스를 10회) 주행시킵니다.</td><td>상황이 조금 달라져도 버티는지. 채점용 PC는 화면 그리는 방식이 달라 입력이 조금 달라질 수 있습니다.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout">
+    <div class="callout-title">노이즈 측정에서 "실패"의 뜻</div>
+    <p>보행자가 아직 도로에 있는데 횡단보도를 지나갔거나(보행자와의 거리 5 m 미만) 충돌한 주행을 실패로 셉니다. 공식 평가에는 이런 흔들림이 없으므로, 노이즈 측정의 실패가 곧 공식 점수 감점을 뜻하지는 않습니다. 얼마나 여유 있게 안전한지를 비교하는 잣대입니다.</p>
+  </div>
+</section>
+
+<!-- ================================================================ 05 -->
+<section class="sec" id="roadmap">
+  <div class="sec-head"><span class="sec-no">05</span><h2>전체 흐름</h2></div>
+  <p class="para">실험은 네 단계로 이어졌습니다. 각 단계는 앞 단계에서 막힌 문제를 풀려고 시작했습니다.</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>단계</th><th>풀려던 문제</th><th>한 일</th><th>결과</th></tr></thead>
+      <tbody>
+        <tr><th>1단계<br>강화학습만으로</th><td>차가 출발조차 하지 않음</td><td>가속 초기값, 조향 방식, 학습 안정화를 하나씩 고침 (실험 1 – 7)</td><td>0 → 17.22점. 횡단보도에서 막힘</td></tr>
+        <tr><th>2단계<br>시범을 보고 배우기</th><td>횡단보도 앞 정지를 시행착오로 못 찾음</td><td>규칙 기반 expert의 시범을 따라 배움 (실험 8 · 9)</td><td>100점. 단, 강화학습이 없어 제출 불가</td></tr>
+        <tr><th>3단계<br>강화학습으로 다듬기</th><td>규정상 강화학습이 들어가야 함</td><td>모방학습 모델을 PPO로 조심스럽게 미세조정, 보상을 세 가지로 비교 (실험 10 – 12)</td><td>100점 유지. 단, 오래 학습하면 횡단보도 정지가 무너짐</td></tr>
+        <tr><th>4단계<br>무엇이 정지를 지키는가</th><td>정지가 왜 무너지고 무엇이 막아 주는지 모름</td><td>BC 보조 손실을 빼거나 키워서 비교 (실험 13 · 14)</td><td>BC 보조 손실이 핵심임을 확인. 제출 후보 2개 확보</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <figure>
+    <div class="fig-title">최종적으로 쓴 학습 절차</div>
+    <ol class="steps">
+      <li><div class="step-name">expert가 코스를 주행하며 시범을 남긴다</div><div class="step-io">만드는 것: 주행 30회분의 "센서 값 → expert의 조작" 기록. expert는 여기서만 쓰이고 최종 모델에는 들어가지 않습니다.</div></li>
+      <li><div class="step-name">모방학습: 신경망이 시범을 따라 하도록 학습한다</div><div class="step-io">만드는 것: 센서 값만 보고 expert처럼 조작하는 신경망 (실험 8)</div></li>
+      <li><div class="step-name">DAgger: 신경망이 직접 몰고, expert가 정답을 달아 준다</div><div class="step-io">만드는 것: 조금 벗어난 상황에서도 올바르게 조작하는 신경망 (실험 9)</div></li>
+      <li><div class="step-name">PPO 미세조정: 보상으로 스스로 고치되, BC 보조 손실로 시범에서 멀어지지 않게 한다</div><div class="step-io">만드는 것: 강화학습을 거친 체크포인트 5개 (update 20, 40, 60, 80, 100) (실험 10 – 14)</div></li>
+      <li><div class="step-name">체크포인트를 세 가지 방법으로 재서 고른다</div><div class="step-io">공식 평가, S1 정지 여유 측정, 노이즈 측정을 모두 통과한 것이 제출 후보</div></li>
+    </ol>
+  </figure>
+</section>
+
+<!-- ================================================================ 06 -->
+<section class="sec" id="stage1">
+  <div class="sec-head"><span class="sec-no">06</span><h2>1단계 · 강화학습만으로 (12-10 ~ 12-12 새벽)</h2></div>
+  <p class="stage-q">질문: 과제에서 준 기본 PPO 코드로, 시범 없이 시행착오만으로 운전을 배울 수 있는가?</p>
+  <div class="exps">
+
+    <article class="exp" id="e1">
+      <div class="exp-head">
+        <div class="exp-top"><span class="exp-no">실험 1</span><h3>카메라와 LiDAR를 넣고 처음부터 강화학습</h3><span class="chip bad">학습 실패</span></div>
+        <div class="exp-meta"><code>20261210-1555_local_ppo-camlidar</code> · 500 update (약 102만 step) · 6.1시간</div>
+      </div>
+      <div class="exp-grid">
+        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>기본 PPO 코드에 카메라 입력을 더하면 주행을 배우는지 확인했습니다. 이후 모든 실험의 출발점입니다.</p></div>
+        <div class="exp-cell"><h4>실험 설계</h4><ul><li>입력: 전방 카메라(60×80), LiDAR, 차량 상태</li><li>행동: 가속·제동, 조향을 얼마나 더 돌릴지(변화율)</li><li>보상: 기본형. 1 m 전진마다 +1, 충돌과 차선 이탈에 벌점</li></ul></div>
+        <div class="exp-cell"><h4>결과</h4><p>출발 지점에 서 있는 모델이 됐습니다. update 51 이후 주행의 거의 100 %가 "너무 느림"으로 끝났고 평균 0.3 – 0.6 m만 전진했습니다. 완주는 0회입니다.</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p>가속 출력의 초기값 0.3이 원인이었습니다. CARLA에서는 0.3으로는 차가 거의 움직이지 않습니다(0.3이면 초속 0.9 m, 0.5면 초속 15 m). 움직이려다 벌점만 받으니 "가만히 있기"가 가장 덜 손해인 행동으로 굳었습니다.</p></div>
+      </div>
+    </article>
+
+    <article class="exp" id="e2">
+      <div class="exp-head">
+        <div class="exp-top"><span class="exp-no">실험 2</span><h3>가속 초기값을 0.3에서 0.5로</h3><span class="chip bad">효과 없음</span></div>
+        <div class="exp-meta"><code>20261211-0348_local_r1-pedal05</code> · 50 update (약 10만 step) · 30분</div>
+      </div>
+      <div class="exp-grid">
+        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>실험 1의 원인을 고치면 차가 출발해서 달리는지 봤습니다.</p></div>
+        <div class="exp-cell"><h4>실험 설계</h4><ul><li>바꾼 것: 가속 초기값 0.5</li><li>빠르게 비교하려고 카메라 없이 LiDAR만 쓰는 가벼운 모델로 30분씩 학습 (실험 2 – 4 공통)</li><li>잰 것: 학습 중 완주 횟수와 전진 거리. 공식 평가는 안 함</li></ul></div>
+        <div class="exp-cell"><h4>결과</h4><p>완주 0회. 후반 주행의 약 70 %가 여전히 "너무 느림"으로 끝났고, 횡단보도 구간에서 평균 35 – 42 m만 갔습니다.</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p>출발은 하지만 곧 멈춥니다. 조향을 "변화율"로 내면, 학습을 위해 일부러 넣는 무작위 흔들림이 계속 쌓여 핸들이 한쪽 끝으로 쏠립니다. 가속만의 문제가 아니었습니다.</p></div>
+      </div>
+    </article>
+
+    <article class="exp" id="e3">
+      <div class="exp-head">
+        <div class="exp-top"><span class="exp-no">실험 3</span><h3>느리게 가면 벌점 주기 (보상 <code>stall</code>)</h3><span class="chip warn">효과 불확실</span></div>
+        <div class="exp-meta"><code>20261211-0419_local_r2-stall</code> · 50 update · 30분</div>
+      </div>
+      <div class="exp-grid">
+        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>서 있는 것 자체를 벌하면 계속 달리게 되는지 봤습니다.</p></div>
+        <div class="exp-cell"><h4>실험 설계</h4><ul><li>바꾼 것: 속도가 초속 1 m 미만이면 매 step −0.1</li><li>그 외는 실험 2와 동일</li></ul></div>
+        <div class="exp-cell"><h4>결과</h4><p>완주 0회. 저속 차량 구간에서는 더 멀리 갔지만(평균 600 m대) 횡단보도 구간에서는 오히려 덜 갔습니다(평균 20 – 31 m).</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p>실험 2와의 차이가 실행할 때마다 달라질 수 있는 우연 수준이었습니다. 효과가 있다고 말할 수 없습니다.</p></div>
+      </div>
+    </article>
+
+    <article class="exp" id="e4">
+      <div class="exp-head">
+        <div class="exp-top"><span class="exp-no">실험 4</span><h3>조향을 "각도"로 직접 출력</h3><span class="chip good">효과 있음</span></div>
+        <div class="exp-meta"><code>20261211-0449_local_r3-steer</code> · 50 update · 30분 · 공식 DS 9.26</div>
+      </div>
+      <div class="exp-grid">
+        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>조향을 변화율 대신 각도로 바로 내면 흔들림이 쌓이지 않아 제대로 달리는지 봤습니다.</p></div>
+        <div class="exp-cell"><h4>실험 설계</h4><ul><li>바꾼 것: 행동을 가속·제동과 조향각으로</li><li>그 외는 실험 2와 동일</li></ul></div>
+        <div class="exp-cell"><h4>결과</h4><p>학습 중 구간 완주가 25회 나왔습니다(실험 2 · 3은 0회). 공식 평가는 9.26점으로, 세 구간 중 하나만 통과했고 충돌로 감점됐습니다. 실패는 대부분 횡단보도 부근(205 – 230 m)과 저속 차량 뒤에서의 충돌이었습니다.</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p>행동을 내는 형식 하나가 학습이 되느냐 마느냐를 갈랐습니다. 이후 모든 실험은 조향각 출력을 씁니다. 다만 보행자 앞에서 멈추는 것은 배우지 못했습니다.</p></div>
+      </div>
+    </article>
+
+    <article class="exp" id="e5">
+      <div class="exp-head">
+        <div class="exp-top"><span class="exp-no">실험 5</span><h3>카메라 모델에 조향각 출력을 적용해 길게 학습</h3><span class="chip bad">학습 붕괴</span></div>
+        <div class="exp-meta"><code>20261211-0911_local_ppo-camlidar-steer</code> · 500 update · 6.3시간 · 공식 DS 0.00</div>
+      </div>
+      <div class="exp-grid">
+        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>실험 4의 개선이 카메라를 쓰는 큰 모델에서도 통하는지, 길게 학습하면 완주까지 가는지 봤습니다.</p></div>
+        <div class="exp-cell"><h4>실험 설계</h4><ul><li>실험 1의 모델에 조향각 출력과 가속 초기값 0.5 적용</li><li>보상은 기본형, 500 update</li></ul></div>
+        <div class="exp-cell"><h4>결과</h4><p>초반(update 13)에 가장 잘 달리다가 무너졌습니다. update 300 이후에는 다시 서 있는 모델이 됐습니다. 공식 평가는 update 13 · 20 · 30 모두 0점입니다.</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p>update 한 번에 신경망이 바뀌는 크기가 권장 수준보다 몇 배 컸습니다. 잘 되던 행동을 다음 update가 지워 버린 것입니다.</p></div>
+      </div>
+    </article>
+
+    <article class="exp" id="e6">
+      <div class="exp-head">
+        <div class="exp-top"><span class="exp-no">실험 6</span><h3>update 크기 제한 + 느리면 벌점</h3><span class="chip warn">부분 개선</span></div>
+        <div class="exp-meta"><code>20261211-1626_local_csteer-kl-stall</code> · 200 update (약 41만 step) · 2.7시간 · 공식 DS 17.22</div>
+      </div>
+      <div class="exp-grid">
+        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>신경망이 한 번에 너무 많이 바뀌지 않게 막으면 실험 5의 붕괴가 없어지는지 봤습니다.</p></div>
+        <div class="exp-cell"><h4>실험 설계</h4><ul><li>바꾼 것 두 가지: update 크기 상한(<code>target_kl 0.02</code>), 보상 <code>stall</code></li><li>두 가지를 함께 바꿔서 어느 쪽 효과인지는 가르지 못함</li></ul></div>
+        <div class="exp-cell"><h4>결과</h4><p>붕괴가 사라졌고 공식 평가 17.22점이 나왔습니다. 3회 중 1회는 끝까지 갔지만 보행자와 2번 충돌했습니다. 평가한 체크포인트 네 개 모두 횡단보도에서 보행자와 충돌했습니다.</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p>학습은 안정됐지만 횡단보도가 벽이었습니다. "완전히 멈춤 → 약 12초 기다림 → 출발"은 무작위로 이것저것 해 보다가 우연히 해내기 어려운 행동입니다. 또 학습 중 점수가 가장 높던 체크포인트가 공식 점수는 더 낮았습니다. 모델은 반드시 공식 평가로 골라야 합니다.</p></div>
+      </div>
+    </article>
+
+    <article class="exp" id="e7">
+      <div class="exp-head">
+        <div class="exp-top"><span class="exp-no">실험 7</span><h3>기다려도 벌점이 없는 보상으로 이어 학습 (보상 <code>safe</code>)</h3><span class="chip bad">악화</span></div>
+        <div class="exp-meta"><code>20261211-2315_local_csteer-safe-ft</code> · 200 update · 2.5시간 · 공식 DS 0.00</div>
+      </div>
+      <div class="exp-grid">
+        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>보행자나 앞차 앞에서 기다리는 것을 벌하지 않으면 횡단보도를 넘는지 봤습니다.</p></div>
+        <div class="exp-cell"><h4>실험 설계</h4><ul><li>실험 6의 update 200 모델에서 시작</li><li>바꾼 것: 보상만 <code>stall</code> → <code>safe</code> (보행자·차 앞 대기는 무벌점, 충돌 위험이 크면 벌점)</li></ul></div>
+        <div class="exp-cell"><h4>결과</h4><p>공식 평가 0점. 전체 코스 완주가 한 번도 없었습니다. 출발 직후 경로를 벗어나거나, 장애물 20 – 50 m 앞에서 멈춰 버렸습니다.</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p>보상을 손으로 다듬어도 원하는 행동이 나오지 않았고, 벌점 없는 "서 있기"를 엉뚱한 곳에서 썼습니다. 보상 설계만으로 횡단보도를 풀기는 어렵다고 보고 방법을 바꿨습니다.</p></div>
+      </div>
+    </article>
+  </div>
+
+  <div class="callout">
+    <div class="callout-title">1단계에서 알게 된 것</div>
+    <ul>
+      <li>행동 형식(조향각 직접 출력)과 update 크기 제한이 있어야 학습이 됩니다.</li>
+      <li>그래도 강화학습만으로는 횡단보도 앞 정지를 찾지 못했습니다. 최고 17.22점.</li>
+      <li>학습 중 점수와 공식 점수는 순위가 다릅니다.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================================ 07 -->
+<section class="sec" id="stage2">
+  <div class="sec-head"><span class="sec-no">07</span><h2>2단계 · 시범을 보고 배우기 (12-12 새벽)</h2></div>
+  <p class="stage-q">질문: 정답 시범이 있으면, 신경망이 센서 값만으로 "멈춤 → 기다림 → 출발"까지 따라 할 수 있는가?</p>
+  <div class="prose">
+    <p>시범을 보여 줄 <strong>expert</strong>를 먼저 만들었습니다. 정해진 차로 중심을 따라가고, 앞의 보행자나 차와의 거리로 속도를 정하는 운전 프로그램입니다. 횡단보도에서는 보행자 약 6.6 m 앞에 완전히 서고 도로가 비면 출발합니다. expert 자신을 공식 평가에 넣으면 100점이 나옵니다.</p>
+    <p>신경망도 새로 만들었습니다. 기존 입력(카메라, LiDAR, 차량 상태)에 <strong>코스를 얼마나 왔는지</strong>를 더했습니다. 코스 중간에 차로를 바꿔야 하는 곳이 있는데, 지금 어디쯤인지 모르면 어느 차로가 맞는지 알 수 없기 때문입니다.</p>
+  </div>
+  <div class="exps">
+    <article class="exp" id="e8">
+      <div class="exp-head">
+        <div class="exp-top"><span class="exp-no">실험 8</span><h3>expert의 시범을 따라 배우기 (모방학습)</h3><span class="chip good">100점, 단 제출 불가</span></div>
+        <div class="exp-meta"><code>20261212-0202_local_il-expert</code> · 시범 30회 · 학습 21분 · 공식 DS 100.00</div>
+      </div>
+      <div class="exp-grid">
+        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>1단계에서 막힌 횡단보도를, 시범을 따라 하는 것만으로 넘을 수 있는지 봤습니다.</p></div>
+        <div class="exp-cell"><h4>실험 설계</h4><ul><li>시범: expert 주행 30회(전체 코스 10, 횡단보도 구간 7, 저속 차량 구간 5, 장애물 구간 8). 전부 완주</li><li>30회 중 70 %는 차를 일부러 흔들어 놓고 expert가 바로잡는 주행. 벗어났을 때 돌아오는 법도 배우게 하려는 것</li><li>학습: 신경망의 조작과 expert의 조작 차이를 줄임. 강화학습 없음</li></ul></div>
+        <div class="exp-cell"><h4>결과</h4><p>공식 평가 100.00점. 3회 모두 완주했고 충돌과 차선 이탈이 없었습니다(193 – 194초).</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p>1단계 내내 막혀 있던 횡단보도가 한 번에 풀렸습니다. 다만 강화학습이 들어가지 않아 규정상 제출할 수 없습니다. 이 모델을 강화학습의 출발점으로 쓰기로 했습니다.</p></div>
+      </div>
+    </article>
+
+    <article class="exp" id="e9">
+      <div class="exp-head">
+        <div class="exp-top"><span class="exp-no">실험 9</span><h3>DAgger: 신경망이 직접 몰고 expert가 정답을 달기</h3><span class="chip good">100점 유지</span></div>
+        <div class="exp-meta"><code>20261212-0240_local_il-dagger1</code> · 추가 주행 22회 · 학습 1분 · 공식 DS 100.00</div>
+      </div>
+      <div class="exp-grid">
+        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>강화학습은 새로운 행동을 찾으려고 조작을 일부러 흔듭니다. 그렇게 흔들려 시범에 없던 상황에 가더라도 올바른 조작을 알고 있게 하려는 준비입니다.</p></div>
+        <div class="exp-cell"><h4>실험 설계</h4><ul><li>실험 8의 신경망이 흔들림을 얹고 직접 주행(먼저 4회, 이어서 18회. 뒤의 18회는 expert가 20 % 비율로 대신 조작)</li><li>매 순간 "expert라면 했을 조작"을 정답으로 기록</li><li>기존 시범과 합쳐 다시 학습</li></ul></div>
+        <div class="exp-cell"><h4>결과</h4><p>공식 평가 100.00점(3회 완주, 위반 0). 흔들며 달린 18회 중 16회 완주, 2회는 충돌했고 그 상황도 정답과 함께 데이터에 넣었습니다.</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p>점수는 그대로 100점입니다. 이 실험의 목적은 점수를 올리는 것이 아니라, 다음 단계의 강화학습에서 덜 망가지게 하는 것입니다.</p></div>
+      </div>
+    </article>
+  </div>
+  <div class="callout">
+    <div class="callout-title">2단계에서 알게 된 것</div>
+    <ul>
+      <li>시범이 있으면 신경망은 센서 값만으로 횡단보도 정지까지 따라 할 수 있습니다.</li>
+      <li>남은 일은 이 성능을 잃지 않으면서 강화학습을 포함시키는 것입니다.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================================ 08 -->
+<section class="sec" id="stage3">
+  <div class="sec-head"><span class="sec-no">08</span><h2>3단계 · 강화학습으로 다듬기 (12-12)</h2></div>
+  <p class="stage-q">질문: 100점짜리 모방학습 모델에 강화학습을 얹어도 성능이 유지되는가? 어떤 보상을 줘야 하는가?</p>
+  <div class="prose">
+    <p>이미 잘하는 모델을 강화학습으로 더 학습시키면 오히려 망가지기 쉽습니다. 그래서 실험 10부터 14까지는 아래 설정을 똑같이 두고 <strong>한 번에 한 가지만</strong> 바꿨습니다.</p>
+    <ul>
+      <li>시작 모델은 실험 9의 신경망</li>
+      <li>학습 속도를 처음부터 학습할 때의 10분의 1로 낮추고, update 크기 상한도 절반으로</li>
+      <li>처음 10 update 동안은 조작을 내는 부분은 그대로 두고, 상황의 좋고 나쁨을 평가하는 부분만 학습 (그래서 <code>u20</code>은 조작 부분을 10 update 학습한 모델)</li>
+      <li>BC 보조 손실 계수 2.0</li>
+      <li>100 update(약 20만 step, 80분) 학습하고 update 20마다 체크포인트 저장</li>
+      <li>학습 주행의 70 %는 전체 코스, 30 %는 횡단보도 구간</li>
+    </ul>
+  </div>
+  <div class="exps">
+    <article class="exp" id="e10">
+      <div class="exp-head">
+        <div class="exp-top"><span class="exp-no">실험 10</span><h3>모방학습 모델을 PPO로 미세조정 (보상 <code>safe2</code>)</h3><span class="chip warn">100점, 숨은 문제 발견</span></div>
+        <div class="exp-meta"><code>20261212-0246_local_csteer-s-il-ppo</code> · 100 update · 1.3시간 · 공식 DS 100.00</div>
+      </div>
+      <div class="exp-grid">
+        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>강화학습을 얹어도 100점이 유지되는지 봤습니다.</p></div>
+        <div class="exp-cell"><h4>실험 설계</h4><ul><li>보상 <code>safe2</code>: 전진하면 보상(초속 7 m까지만 인정), 충돌·이탈은 벌점, 보행자가 도로에 있는 동안은 서 있어도 무벌점</li><li>체크포인트 5개를 각각 공식 평가 3회</li></ul></div>
+        <div class="exp-cell"><h4>결과</h4><p>공식 평가 15회 모두 100점이었습니다. 그런데 횡단보도 구간만 따로 8회씩 재 보니, update 80은 4회나 보행자가 도로에 있는데 지나갔고 update 100은 2회 충돌했습니다. update 60은 공식 코스를 한 번 더 달리게 하자 보행자와 충돌했습니다(46.51점).</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p>강화학습이 "기다리기"를 "옆으로 비켜 지나가기"로 바꿔 놓았습니다. <code>safe2</code>는 충돌만 벌하고, 보행자 옆을 빠르게 지나가는 것에는 전진 보상을 그대로 주기 때문입니다. 공식 평가 3회로는 이 문제가 보이지 않았습니다.</p></div>
+      </div>
+    </article>
+
+    <article class="exp" id="e11">
+      <div class="exp-head">
+        <div class="exp-top"><span class="exp-no">실험 11</span><h3>보행자 가까이에서 속도 제한 (보상 <code>safe3</code>)</h3><span class="chip warn">부분 해결</span></div>
+        <div class="exp-meta"><code>20261212-1021_local_csteer-s-il-ppo-safe3</code> · 100 update · 1.3시간 · 공식 DS 100.00</div>
+      </div>
+      <div class="exp-grid">
+        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>보행자 가까이에서 빨리 움직이는 것 자체를 벌하면 정지가 유지되는지 봤습니다.</p></div>
+        <div class="exp-cell"><h4>실험 설계</h4><ul><li>바꾼 것: 보상만 <code>safe2</code> → <code>safe3</code></li><li><code>safe3</code>: 도로 위 보행자까지의 거리로 허용 속도를 정하고(7 m 이내면 0), 넘은 만큼 벌점</li><li>측정에 S1 정지 여유와 노이즈 측정을 추가</li></ul></div>
+        <div class="exp-cell"><h4>결과</h4><p>공식 평가 15회 모두 100점이고, update 20과 100은 30회씩 반복해도 전부 100점이었습니다. 흔들림 없이 잰 횡단보도 8회도 다섯 체크포인트 모두 통과했습니다. 하지만 노이즈 측정에서 update 100은 30회 중 4회 보행자가 있는데 지나갔습니다. update 20은 100회를 재도 0회였습니다.</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p><code>safe3</code>는 무너지는 속도를 늦췄을 뿐 없애지는 못했습니다. 오래 학습할수록 약해지므로, 짧게 학습한 update 20을 제출 후보로 정했습니다.</p></div>
+      </div>
+    </article>
+  </div>
+
+  <figure>
+    <div class="fig-title">강화학습을 오래 할수록 보행자와의 거리가 어떻게 변했나</div>
+    <div class="fig-sub">횡단보도 구간 8회 주행에서 보행자와 가장 가까웠던 거리의 평균 (m). 흔들림 없이 측정. expert는 6.6 m</div>
+    <div class="legend"><span><i class="key-line" style="border-color:var(--series-1)"></i>실험 10 (보상 safe2)</span><span><i class="key-line" style="border-color:var(--series-2)"></i>실험 11 (보상 safe3)</span></div>
+    <div class="svg-scroll">
+      <svg class="mid" viewBox="0 0 640 310" role="img" aria-label="보상 safe2로 학습한 모델은 update 60까지 약 6.6 미터를 유지하다가 update 80에서 2.96 미터, update 100에서 4.13 미터로 줄었다. 보상 safe3로 학습한 모델은 update 100까지 6.6에서 6.7 미터를 유지했다.">
+        <g stroke-width="1">
+          <line x1="56" y1="196.5" x2="520" y2="196.5" style="stroke:var(--grid)"/>
+          <line x1="56" y1="139" x2="520" y2="139" style="stroke:var(--grid)"/>
+          <line x1="56" y1="81.5" x2="520" y2="81.5" style="stroke:var(--grid)"/>
+          <line x1="56" y1="24" x2="520" y2="24" style="stroke:var(--grid)"/>
+          <line x1="56" y1="254" x2="520" y2="254" style="stroke:var(--axis)"/>
+        </g>
+        <g font-size="12" text-anchor="end" class="t-muted">
+          <text x="48" y="258" class="t-muted">0</text><text x="48" y="200.5" class="t-muted">2</text><text x="48" y="143" class="t-muted">4</text><text x="48" y="85.5" class="t-muted">6</text><text x="48" y="28" class="t-muted">8</text>
+        </g>
+        <g font-size="12" text-anchor="middle">
+          <text x="76" y="274" class="t-muted">시작</text><text x="162" y="274" class="t-muted">20</text><text x="248" y="274" class="t-muted">40</text><text x="334" y="274" class="t-muted">60</text><text x="420" y="274" class="t-muted">80</text><text x="506" y="274" class="t-muted">100</text>
+          <text x="291" y="298" class="t-muted">PPO update 횟수 (시작 = 모방학습 모델)</text>
+        </g>
+        <polyline points="76,64.8 162,64.3 248,64.3 334,64.3 420,64.3 506,61.4" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="stroke:var(--series-2)"/>
+        <polyline points="76,64.8 162,65.4 248,65.7 334,65.1 420,168.9 506,135.3" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="stroke:var(--series-1)"/>
+        <g stroke-width="2" style="stroke:var(--surface)">
+          <circle cx="420" cy="64.3" r="5" style="fill:var(--series-2)"/><circle cx="506" cy="61.4" r="5" style="fill:var(--series-2)"/>
+          <circle cx="76" cy="64.8" r="5" style="fill:var(--series-1)"/><circle cx="162" cy="65.4" r="5" style="fill:var(--series-1)"/><circle cx="248" cy="65.7" r="5" style="fill:var(--series-1)"/><circle cx="334" cy="65.1" r="5" style="fill:var(--series-1)"/><circle cx="420" cy="168.9" r="5" style="fill:var(--series-1)"/><circle cx="506" cy="135.3" r="5" style="fill:var(--series-1)"/>
+        </g>
+        <text x="518" y="65.5" font-size="12.5" class="t-strong">safe3 · 6.7 m</text>
+        <text x="518" y="139.5" font-size="12.5" class="t-strong">safe2 · 4.13 m</text>
+        <text x="420" y="192" font-size="12.5" text-anchor="middle" class="t-strong">2.96 m</text>
+        <g fill="transparent">
+          <rect x="33" y="24" width="86" height="230" tabindex="0" data-tip="시작 (모방학습 모델)&#10;6.58 m"/>
+          <rect x="119" y="24" width="86" height="230" tabindex="0" data-tip="update 20&#10;safe2 6.56 m · safe3 6.6 m"/>
+          <rect x="205" y="24" width="86" height="230" tabindex="0" data-tip="update 40&#10;safe2 6.55 m · safe3 6.6 m"/>
+          <rect x="291" y="24" width="86" height="230" tabindex="0" data-tip="update 60&#10;safe2 6.57 m · safe3 6.6 m"/>
+          <rect x="377" y="24" width="86" height="230" tabindex="0" data-tip="update 80&#10;safe2 2.96 m (8회 중 4회 보행자가 있는데 통과)&#10;safe3 6.6 m"/>
+          <rect x="463" y="24" width="86" height="230" tabindex="0" data-tip="update 100&#10;safe2 4.13 m (8회 중 2회 충돌)&#10;safe3 6.7 m"/>
+        </g>
+      </svg>
+    </div>
+    <figcaption>두 선은 update 60까지 겹쳐 있습니다. 보상 <code>safe2</code>로 학습한 모델은 update 80부터 보행자에게 훨씬 가까이 갔고, <code>safe3</code>로 바꾸자 끝까지 expert와 같은 거리를 지켰습니다. 이 그래프는 흔들림 없이 잰 것이고, 노이즈 측정에서는 <code>safe3</code>에도 약점이 남아 있었습니다.</figcaption>
+    <details class="tv"><summary>표로 보기</summary>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>보상</th><th class="num">시작</th><th class="num">u20</th><th class="num">u40</th><th class="num">u60</th><th class="num">u80</th><th class="num">u100</th></tr></thead>
+        <tbody>
+          <tr><th>safe2 (실험 10)</th><td class="num">6.58</td><td class="num">6.56</td><td class="num">6.55</td><td class="num">6.57</td><td class="num">2.96</td><td class="num">4.13</td></tr>
+          <tr><th>safe3 (실험 11)</th><td class="num">6.58</td><td class="num">6.6</td><td class="num">6.6</td><td class="num">6.6</td><td class="num">6.6</td><td class="num">6.7</td></tr>
+        </tbody>
+      </table></div>
+    </details>
+  </figure>
+
+  <div class="exps">
+    <article class="exp" id="e12">
+      <div class="exp-head">
+        <div class="exp-top"><span class="exp-no">실험 12</span><h3>기다리는 동안에도 보상 주기 (보상 <code>safe4</code>)</h3><span class="chip warn">효과 미확인</span></div>
+        <div class="exp-meta"><code>20261212-1308_local_csteer-s-il-ppo-safe4</code> · 100 update · 1.3시간 · 공식 DS 100.00</div>
+      </div>
+      <div class="exp-grid">
+        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>가설을 하나 세웠습니다. 강화학습은 먼 미래의 보상을 깎아서 계산합니다. 보상 없이 12초를 기다리면 그 뒤에 받을 보상의 가치가 30 %로 줄어, 기다리는 쪽이 손해로 계산됩니다. 기다리는 동안에도 달릴 때만큼 보상을 주면 해결되는지 봤습니다.</p></div>
+        <div class="exp-cell"><h4>실험 설계</h4><ul><li>바꾼 것: 보상만 <code>safe3</code> → <code>safe4</code></li><li><code>safe4</code>: 도로 위 보행자 앞에 완전히 서 있는 동안 매 step +0.7 (초속 7 m로 달릴 때 받는 양과 같음)</li></ul></div>
+        <div class="exp-cell"><h4>결과</h4><p>공식 평가 15회 모두 100점, 흔들림 없이 잰 횡단보도도 모두 통과했습니다. 노이즈 측정에서는 update 100이 40회 중 2회, update 20이 40회 중 1회 실패했습니다.</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p>실험 11(update 100이 30회 중 4회, update 20이 100회 중 0회)보다 낫다고 말할 수 없습니다. 실패 횟수가 너무 적어 우연과 구분되지 않습니다. 채택하지 않았습니다.</p></div>
+      </div>
+    </article>
+  </div>
+
+  <div class="callout">
+    <div class="callout-title">3단계에서 알게 된 것</div>
+    <ul>
+      <li>강화학습을 얹어도 공식 점수는 100점으로 유지됩니다.</li>
+      <li>하지만 오래 학습할수록 횡단보도 정지가 약해지고, 이것은 공식 평가 3회로는 보이지 않습니다.</li>
+      <li>보상을 고치는 것은 도움이 되지만(<code>safe3</code>) 그것만으로는 부족했습니다.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================================ 09 -->
+<section class="sec" id="stage4">
+  <div class="sec-head"><span class="sec-no">09</span><h2>4단계 · 무엇이 정지를 지키는가 (12-12 저녁 ~ 12-13)</h2></div>
+  <p class="stage-q">질문: 강화학습 중에 expert 시범을 복습시키는 BC 보조 손실은 정말 필요한가? 더 세게 걸면 더 나아지는가?</p>
+  <p class="para">실험 11(보상 <code>safe3</code>, 계수 2.0)을 기준으로, BC 보조 손실의 계수만 0과 10으로 바꿔 똑같이 학습했습니다.</p>
+  <div class="exps">
+    <article class="exp" id="e13">
+      <div class="exp-head">
+        <div class="exp-top"><span class="exp-no">실험 13</span><h3>BC 보조 손실을 5배 세게 (계수 2 → 10)</h3><span class="chip good">효과 있음</span></div>
+        <div class="exp-meta"><code>20261212-1805_local_csteer-s-il-ppo-safe3-bc10</code> · 100 update · 1.3시간 · 공식 DS 100.00</div>
+      </div>
+      <div class="exp-grid">
+        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>시범에서 멀어지지 못하게 더 세게 붙잡아 두면, 오래 학습해도 횡단보도 정지가 유지되는지 봤습니다.</p></div>
+        <div class="exp-cell"><h4>실험 설계</h4><ul><li>바꾼 것: BC 보조 손실 계수만 2.0 → 10.0</li><li>그 외는 실험 11과 동일</li></ul></div>
+        <div class="exp-cell"><h4>결과</h4><p>공식 평가 15회 모두 100점. 신경망의 조작이 시범과 다른 정도가 학습 내내 처음 수준에 머물렀습니다(계수 2.0에서는 5배로 커졌음). 노이즈 측정 30회씩에서 실패는 update 20 · 40 · 80이 0회, update 60이 1회, update 100이 60회 중 1회였습니다.</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p>계수 2.0에서는 update 100이 30회 중 4회 실패했는데, 계수 10에서는 오래 학습해도 실패가 늘지 않았습니다. 다만 0이 되지는 않았습니다.</p></div>
+      </div>
+    </article>
+
+    <article class="exp" id="e14">
+      <div class="exp-head">
+        <div class="exp-top"><span class="exp-no">실험 14</span><h3>BC 보조 손실 없이 (계수 0)</h3><span class="chip bad">점수 하락, 필요성 확인</span></div>
+        <div class="exp-meta"><code>20261212-2005_local_csteer-s-il-ppo-safe3-bc0</code> · 100 update · 1.3시간 · 공식 DS 78.99 (update 100)</div>
+      </div>
+      <div class="exp-grid">
+        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>BC 보조 손실이 실제로 일을 하고 있는지 확인하려고, 빼고 똑같이 학습했습니다.</p></div>
+        <div class="exp-cell"><h4>실험 설계</h4><ul><li>바꾼 것: BC 보조 손실 계수만 2.0 → 0</li><li>보상은 가장 나았던 <code>safe3</code> 그대로</li></ul></div>
+        <div class="exp-cell"><h4>결과</h4><p>공식 점수가 떨어졌습니다. update 40은 83.66, update 80은 77.42, update 100은 78.99점입니다. 학습 도중 횡단보도에서 보행자와 24번 충돌했습니다(계수 2.0과 10에서는 0번). 노이즈 측정에서 update 100은 30회 중 10회 실패했고 그중 3회는 충돌이었습니다.</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p>보상을 아무리 다듬어도, BC 보조 손실이 없으면 강화학습은 횡단보도 정지를 지키지 못합니다. 지금까지 100점이 유지된 가장 큰 이유가 이 항이었습니다.</p></div>
+      </div>
+    </article>
+  </div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>BC 보조 손실 계수</th><th class="num">u20</th><th class="num">u40</th><th class="num">u60</th><th class="num">u80</th><th class="num">u100</th><th class="num">학습 중 보행자 충돌</th></tr></thead>
+      <tbody>
+        <tr><th>0 (실험 14)</th><td class="num">100.00</td><td class="num"><span class="low">83.66</span></td><td class="num">100.00</td><td class="num"><span class="low">77.42</span></td><td class="num"><span class="low">78.99</span></td><td class="num">24회</td></tr>
+        <tr><th>2.0 (실험 11)</th><td class="num">100.00</td><td class="num">100.00</td><td class="num">100.00</td><td class="num">100.00</td><td class="num">100.00</td><td class="num">0회</td></tr>
+        <tr><th>10 (실험 13)</th><td class="num">100.00</td><td class="num">100.00</td><td class="num">100.00</td><td class="num">100.00</td><td class="num">100.00</td><td class="num">0회</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="tbl-note">체크포인트별 공식 Driving Score (3회 평균). ▼ 표시는 100점 미만입니다.</p>
+
+  <figure>
+    <div class="fig-title">노이즈 측정 30회 중 실패한 횟수 (update 100 모델)</div>
+    <div class="fig-sub">네모 하나가 주행 1회. 횡단보도 구간, 조작에 무작위 흔들림을 얹음</div>
+    <div class="waffles">
+      <div class="waffle" tabindex="0" data-tip="BC 계수 0 · 30회 중 10회 실패&#10;충돌 3회, 보행자가 있는데 통과 7회">
+        <div class="waffle-title">BC 계수 0</div>
+        <div class="waffle-grid" aria-hidden="true"><i class="c f x"></i><i class="c f x"></i><i class="c f x"></i><i class="c f"></i><i class="c f"></i><i class="c f"></i><i class="c f"></i><i class="c f"></i><i class="c f"></i><i class="c f"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i></div>
+        <div class="waffle-val"><b>10</b> / 30회</div>
+        <div class="waffle-note">충돌 3회 포함</div>
+      </div>
+      <div class="waffle" tabindex="0" data-tip="BC 계수 2.0 · 30회 중 4회 실패&#10;모두 보행자가 있는데 통과, 충돌 없음">
+        <div class="waffle-title">BC 계수 2.0</div>
+        <div class="waffle-grid" aria-hidden="true"><i class="c f"></i><i class="c f"></i><i class="c f"></i><i class="c f"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i></div>
+        <div class="waffle-val"><b>4</b> / 30회</div>
+        <div class="waffle-note">충돌 없음</div>
+      </div>
+      <div class="waffle" tabindex="0" data-tip="BC 계수 10 · 30회 중 1회 실패&#10;보행자가 있는데 통과, 충돌 없음&#10;30회를 더 재면 60회 중 1회">
+        <div class="waffle-title">BC 계수 10</div>
+        <div class="waffle-grid" aria-hidden="true"><i class="c f"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i></div>
+        <div class="waffle-val"><b>1</b> / 30회</div>
+        <div class="waffle-note">충돌 없음</div>
+      </div>
+    </div>
+    <div class="legend"><span><i class="key-box" style="background:var(--cell)"></i>정상 (도로가 빈 뒤 출발)</span><span><i class="key-box" style="background:var(--crit)"></i>보행자가 있는데 통과</span><span><i class="c f x" style="display:inline-block"></i>충돌</span></div>
+    <figcaption>BC 보조 손실이 셀수록 실패가 줄었습니다(10 → 4 → 1회). 30회씩이라 2.0과 10의 차이는 우연일 수도 있지만, 0과의 차이는 공식 점수에서도 확인됩니다.</figcaption>
+  </figure>
+
+  <div class="exps">
+    <article class="exp" id="e15">
+      <div class="exp-head">
+        <div class="exp-top"><span class="exp-no">확인 측정</span><h3>오래 학습한 체크포인트를 후보로 쓸 수 있는가</h3><span class="chip good">대안 후보 확보</span></div>
+        <div class="exp-meta">실험 13의 update 80 · 학습 없이 측정만 · 12-13 · 약 50분</div>
+      </div>
+      <div class="exp-grid">
+        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>현재 후보(실험 11의 update 20)는 강화학습을 짧게만 거쳤습니다. 강화학습을 7배 더 한 실험 13의 update 80이 그만큼 믿을 만한지 봤습니다.</p></div>
+        <div class="exp-cell"><h4>실험 설계</h4><ul><li>현재 후보를 잴 때와 똑같은 구성으로 측정</li><li>공식 평가 30회</li><li>노이즈 측정 100회 (횡단보도 구간 90회 + 전체 코스 10회)</li></ul></div>
+        <div class="exp-cell"><h4>결과</h4><p>공식 평가 30회 모두 100점. 노이즈 측정 100회 중 실패 0회. 다만 1회는 보행자가 다 나가기 직전에 출발했습니다(가장 가까운 거리 5.4 m, 현재 후보는 100회 모두 6.2 m 이상).</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p>현재 후보와 거의 같은 수준입니다. 안전 여유는 현재 후보가 조금 더 깨끗하고, 강화학습을 많이 거쳤다는 점은 이쪽이 낫습니다. 대안 후보로 남겨 두었습니다.</p></div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ================================================================ 10 -->
+<section class="sec" id="conclusion">
+  <div class="sec-head"><span class="sec-no">10</span><h2>종합 결론</h2></div>
+  <div class="prose">
+    <h3>실험으로 확인한 것</h3>
+    <ol>
+      <li><strong>강화학습만으로는 횡단보도를 넘지 못했습니다.</strong> 행동 형식과 학습 안정화를 고쳐 0점에서 17.22점까지 올렸지만, "멈추고 기다렸다 출발"은 시행착오로 찾지 못했습니다. (실험 1 – 7)</li>
+      <li><strong>시범을 따라 배우면 100점이 나옵니다.</strong> (실험 8 · 9)</li>
+      <li><strong>그 모델을 강화학습으로 미세조정해도 공식 점수는 100점입니다. 그러나 오래 학습할수록 횡단보도 정지가 약해집니다.</strong> 공식 평가 3회로는 보이지 않아 측정을 따로 만들었습니다. (실험 10 – 12)</li>
+      <li><strong>정지를 지키는 가장 큰 요인은 BC 보조 손실입니다.</strong> 빼면 다섯 체크포인트 중 셋의 공식 점수가 77 – 84점으로 떨어지고, 세게 걸수록 실패가 줄었습니다. 보상을 고치는 것은 그다음입니다. (실험 13 · 14)</li>
+    </ol>
+    <h3>제출 후보 두 개</h3>
+  </div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>항목</th><th>현재 후보<br>실험 11의 update 20</th><th>대안 후보<br>실험 13의 update 80</th></tr></thead>
+      <tbody>
+        <tr><th>공식 평가</th><td>36회 모두 100.00</td><td>33회 모두 100.00</td></tr>
+        <tr><th>노이즈 측정 100회 중 실패</th><td>0회</td><td>0회</td></tr>
+        <tr><th>노이즈 측정에서 보행자와 가장 가까웠던 거리</th><td>6.2 m</td><td>5.4 m (1회, 나머지는 6.2 m 이상)</td></tr>
+        <tr><th>조작 부분을 강화학습으로 학습한 양</th><td>10 update</td><td>70 update</td></tr>
+        <tr><th>BC 보조 손실 계수</th><td>2.0</td><td>10</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="prose">
+    <p>공식 점수는 같습니다. 현재 후보는 안전 여유가 조금 더 깨끗하고, 대안 후보는 강화학습을 훨씬 많이 거쳤습니다. 어느 쪽을 낼지는 채점 환경에 가까운 다른 PC에서 둘 다 재 본 뒤 정할 예정입니다.</p>
+    <h3>노이즈 측정 전체 결과</h3>
+  </div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>모델</th><th class="num">짧게 학습 (u20)</th><th class="num">u40</th><th class="num">u60</th><th class="num">u80</th><th class="num">끝까지 학습 (u100)</th></tr></thead>
+      <tbody>
+        <tr><th>모방학습만 (실험 9)</th><td class="num" colspan="5">40회 중 0회 (강화학습 전)</td></tr>
+        <tr><th>보상 safe2 (실험 10)</th><td class="num">30회 중 0</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td></tr>
+        <tr><th>보상 safe3, 계수 2.0 (실험 11)</th><td class="num">100회 중 0</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">30회 중 4</td></tr>
+        <tr><th>보상 safe4 (실험 12)</th><td class="num">40회 중 1</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">40회 중 2</td></tr>
+        <tr><th>계수 10 (실험 13)</th><td class="num">30회 중 0</td><td class="num">30회 중 0</td><td class="num">30회 중 1</td><td class="num">100회 중 0</td><td class="num">60회 중 1</td></tr>
+        <tr><th>계수 0 (실험 14)</th><td class="num">30회 중 1</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">30회 중 10</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="tbl-note">숫자는 "주행 횟수 중 실패 횟수"입니다. 실패는 보행자가 도로에 있는데 횡단보도를 지나갔거나 충돌한 경우입니다. – 는 재지 않은 칸입니다. 실험 10의 update 80 · 100은 흔들림 없이 재도 실패해서 노이즈 측정을 하지 않았습니다.</p>
+
+  <div class="prose">
+    <h3>아직 확인하지 못한 것</h3>
+    <ul>
+      <li><strong>다른 PC에서의 점수.</strong> 모든 측정을 PC 한 대에서 했습니다. 채점용 PC는 그래픽 카드가 달라 카메라 영상이 조금 다를 수 있습니다.</li>
+      <li><strong>다른 시드에서의 재현.</strong> 모든 학습을 시드 42 한 번씩만 했습니다. 같은 설정으로 다시 학습해도 같은 결과가 나오는지는 모릅니다.</li>
+      <li><strong>저속 차량 · 장애물 구간만 따로 잰 안전 여유.</strong> 이 구간들은 공식 평가와 전체 코스 노이즈 측정에서 위반이 없다는 것만 확인했습니다.</li>
+      <li><strong>실패 횟수가 적은 비교의 신뢰도.</strong> 30회 중 1회와 4회의 차이처럼 횟수가 적은 비교는 우연일 수 있습니다. 본문에서 "효과 미확인", "우연일 수 있음"이라고 적은 곳이 이에 해당합니다.</li>
+    </ul>
+    <h3>다음에 할 일</h3>
+    <ul>
+      <li>다른 PC에서 두 후보를 공식 평가로 다시 확인</li>
+      <li>보고서용 비교 실험 두 가지: 평가 부분만 먼저 학습하는 10 update를 빼면 어떻게 되는지, "코스를 얼마나 왔는지" 입력을 빼면 어떻게 되는지</li>
+      <li>제출물 구성과 최종 점검</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================================ 11 -->
+<section class="sec" id="all-runs">
+  <div class="sec-head"><span class="sec-no">11</span><h2>전체 실험 표</h2></div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>번호</th><th>날짜</th><th>바꾼 것 (기준 대비 한 가지)</th><th>학습량</th><th class="num">공식 DS</th><th>판정</th></tr></thead>
+      <tbody>
+        <tr><td><a href="#e1">1</a></td><td>12-10</td><td>카메라 + LiDAR, 기본 PPO</td><td>500 update</td><td class="num">미평가</td><td><span class="chip bad">학습 실패</span></td></tr>
+        <tr><td><a href="#e2">2</a></td><td>12-11</td><td>가속 초기값 0.3 → 0.5 (LiDAR만)</td><td>50 update</td><td class="num">미평가</td><td><span class="chip bad">효과 없음</span></td></tr>
+        <tr><td><a href="#e3">3</a></td><td>12-11</td><td>실험 2 + 느리면 벌점</td><td>50 update</td><td class="num">미평가</td><td><span class="chip warn">효과 불확실</span></td></tr>
+        <tr><td><a href="#e4">4</a></td><td>12-11</td><td>실험 2 + 조향각 직접 출력</td><td>50 update</td><td class="num">9.26</td><td><span class="chip good">효과 있음</span></td></tr>
+        <tr><td><a href="#e5">5</a></td><td>12-11</td><td>실험 1 + 조향각 직접 출력</td><td>500 update</td><td class="num">0.00</td><td><span class="chip bad">학습 붕괴</span></td></tr>
+        <tr><td><a href="#e6">6</a></td><td>12-11</td><td>실험 5 + update 크기 제한 + 느리면 벌점</td><td>200 update</td><td class="num">17.22</td><td><span class="chip warn">부분 개선</span></td></tr>
+        <tr><td><a href="#e7">7</a></td><td>12-11</td><td>실험 6에서 이어, 보상 <code>safe</code></td><td>200 update</td><td class="num">0.00</td><td><span class="chip bad">악화</span></td></tr>
+        <tr><td><a href="#e8">8</a></td><td>12-12</td><td>expert 시범으로 모방학습 (새 신경망)</td><td>시범 30회</td><td class="num">100.00</td><td><span class="chip good">100점, 제출 불가</span></td></tr>
+        <tr><td><a href="#e9">9</a></td><td>12-12</td><td>실험 8 + DAgger 1회</td><td>추가 22회</td><td class="num">100.00</td><td><span class="chip good">100점 유지</span></td></tr>
+        <tr><td><a href="#e10">10</a></td><td>12-12</td><td>실험 9에서 PPO 미세조정, 보상 <code>safe2</code></td><td>100 update</td><td class="num">100.00</td><td><span class="chip warn">숨은 문제 발견</span></td></tr>
+        <tr><td><a href="#e11">11</a></td><td>12-12</td><td>실험 10에서 보상만 <code>safe3</code></td><td>100 update</td><td class="num">100.00</td><td><span class="chip warn">부분 해결</span></td></tr>
+        <tr><td><a href="#e12">12</a></td><td>12-12</td><td>실험 11에서 보상만 <code>safe4</code></td><td>100 update</td><td class="num">100.00</td><td><span class="chip warn">효과 미확인</span></td></tr>
+        <tr><td><a href="#e13">13</a></td><td>12-12</td><td>실험 11에서 BC 계수만 10</td><td>100 update</td><td class="num">100.00</td><td><span class="chip good">효과 있음</span></td></tr>
+        <tr><td><a href="#e14">14</a></td><td>12-12</td><td>실험 11에서 BC 계수만 0</td><td>100 update</td><td class="num">78.99</td><td><span class="chip bad">점수 하락</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="tbl-note">공식 DS는 그 실험에서 대표로 삼은 체크포인트의 3회 평균입니다(실험 6은 update 200, 실험 10 – 13은 다섯 체크포인트 모두 100.00, 실험 14는 update 100). 이 밖에 결과 파일을 받지 못해 버린 실행 1개, 보상 결함을 발견해 바로 멈춘 실행 1개, 명령 동작만 확인한 짧은 실행 1개가 있습니다.</p>
+</section>
+
+<p class="foot">이 문서의 숫자는 실험 등록부와 각 실험 폴더의 평가 로그에서 가져왔습니다. 모든 학습과 측정은 CARLA 0.9.16, Town05 고정 코스, PC 한 대에서 했습니다.</p>
+
+</div>
+<div id="tip" role="tooltip" hidden></div>
+<script>
+(function () {
+  var tip = document.getElementById('tip');
+  function show(el) {
+    tip.textContent = el.getAttribute('data-tip');
+    tip.hidden = false;
+    var r = el.getBoundingClientRect();
+    var x = r.left + r.width / 2 - tip.offsetWidth / 2;
+    x = Math.max(8, Math.min(x, window.innerWidth - tip.offsetWidth - 8));
+    var y = r.top - tip.offsetHeight - 8;
+    if (y < 8) { y = Math.min(r.bottom + 8, window.innerHeight - tip.offsetHeight - 8); }
+    tip.style.left = x + 'px';
+    tip.style.top = y + 'px';
+  }
+  function hide() { tip.hidden = true; }
+  var marks = document.querySelectorAll('[data-tip]');
+  for (var i = 0; i < marks.length; i++) {
+    (function (el) {
+      el.addEventListener('mouseenter', function () { show(el); });
+      el.addEventListener('mouseleave', hide);
+      el.addEventListener('focus', function () { show(el); });
+      el.addEventListener('blur', hide);
+    })(marks[i]);
+  }
+  window.addEventListener('scroll', hide, { passive: true });
+})();
+</script>
+</body>
+</html>
