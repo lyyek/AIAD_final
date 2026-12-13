@@ -71,7 +71,8 @@ STALL_SPEED = 1.0     # [m/s]
 
 STEP_SECONDS = 0.1    # one env step (carla_env.py TICKS_PER_STEP x 0.05 s)
 SAFE_SPEED = 8.0      # [m/s] 'safe': progress beyond SAFE_SPEED x STEP_SECONDS per step earns nothing
-SAFE2_SPEED = 7.0     # [m/s] 'safe2': the cap of the progress reward (= V_CRUISE of collect_expert.py)
+SAFE2_SPEED = 7.0     # [m/s] 'safe2': the cap of the progress reward (= V_CRUISE of collect_expert.py).
+                      #       train_rl.py --speed-cap sets it (and W_WAIT) for a policy imitated from a faster expert.
 SAFE_STALL_SECONDS = 60.0   # 'safe' .. 'safe4': too_slow after 60 s without 5 m of progress (evaluation: 60 s)
 PATH_LOOKAHEAD = 30.0       # [m] obstacles further ahead along the route are ignored
 PATH_HALF_WIDTH = 2.0       # [m] an actor is "in the path" when its lateral position is within this of the ego's

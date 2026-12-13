@@ -24,6 +24,9 @@
 #       DAgger: the learner drives (the expert takes over for a share --beta of the time), every state is
 #       labelled with the expert action; add the new folder to the training data and train again
 #       (--learner-std 0.2,0.05 adds the exploration noise of PPO to the learner's action)
+#   --cruise 9.0 (any mode): faster expert. Default 7.0 m/s. Above ~7 m/s the ego reaches the S2 car of its lane
+#       before that car is removed and follows it with the gap rule. Use the same value for every data folder of
+#       one model and for train_rl.py --speed-cap.
 #
 # Output (same layout as collect_data.py, read by train_il.py --rebuild-obs 1):
 #   <out>/<date>/episode_<n>.npz
@@ -60,7 +63,7 @@ from gym_carla.envs.sensors import validate_specs
 #   1100   -> lane 2: lane 1 is closed at 1140-1152 m (the change is over by 1115 m); lane 2 until the goal
 LANE_PLAN = [(0.0, 2, 0.0), (20.0, 1, 30.0), (1100.0, 2, 30.0)]
 
-V_CRUISE = 7.0          # [m/s]
+V_CRUISE = 7.0          # [m/s] (--cruise overrides it)
 V_CURVE = 4.5           # [m/s] in the sharpest turn
 CURVE_PREVIEW = 15      # [m] heading change of the target line over this distance decides the curve speed
 WHEELBASE = 2.85        # [m] Lincoln MKZ
@@ -323,6 +326,7 @@ def check_eval(args, specs):
 
 
 def main():
+  global V_CRUISE
   parser = argparse.ArgumentParser()
   parser.add_argument('--agent', default='agent_camlidar_steer', help='agent folder whose SENSORS are recorded')
   parser.add_argument('--episodes', type=int, default=10)
@@ -337,7 +341,9 @@ def main():
   parser.add_argument('--seed', type=int, default=0)
   parser.add_argument('--check-eval', type=int, default=0, help='N: only run the expert N times in the official evaluation')
   parser.add_argument('--verbose', type=int, default=0)
+  parser.add_argument('--cruise', type=float, default=V_CRUISE, help='cruise speed of the expert [m/s]')
   args = parser.parse_args()
+  V_CRUISE = args.cruise
 
   A = load_agent_module(args.agent)
   specs = validate_specs(getattr(A, 'SENSORS', None))
@@ -355,7 +361,8 @@ def main():
   learner_std = [float(x) for x in args.learner_std.split(',')] if args.learner_std else None
   out_dir = os.path.join(args.out, datetime.datetime.today().strftime('%Y_%m_%d_%H_%M_%S'))
   recorder = Recorder(out_dir)
-  print('agent %s | sensors %s | out %s | %s' % (args.agent, ', '.join(s['name'] for s in specs), out_dir,
+  print('agent %s | sensors %s | out %s | cruise %.1f m/s | %s' % (
+        args.agent, ', '.join(s['name'] for s in specs), out_dir, V_CRUISE,
         ('DAgger: learner %s, beta %.2f, learner std %s' % (args.policy, args.beta, learner_std)) if learner
         else 'expert, noise share %.2f' % args.noise))
   total, t_start = 0, time.time()

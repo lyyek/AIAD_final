@@ -360,7 +360,12 @@ def main_train(args):
     if reward not in training_rules.REWARD_VARIANTS:
         raise RuntimeError('unknown --reward %s (choose from %s)' % (reward, ', '.join(training_rules.REWARD_VARIANTS)))
     training_rules.REWARD_VARIANT = reward
-    global target_kl                                   # --target-kl, else the resumed run's value, else the default
+    # --speed-cap: cap of the progress reward of safe2 .. safe4 (default: the 7 m/s of the standard expert)
+    speed_cap = args.speed_cap if args.speed_cap is not None else (ckpt['config'].get('speed_cap') if ckpt else None)
+    if speed_cap is not None:
+        training_rules.SAFE2_SPEED = float(speed_cap)
+        training_rules.W_WAIT = training_rules.W_PROGRESS * float(speed_cap) * training_rules.STEP_SECONDS
+    global target_kl                                  # --target-kl, else the resumed run's value, else the default
     if args.target_kl is not None:
         target_kl = args.target_kl if args.target_kl > 0 else None
     elif ckpt is not None:
@@ -410,6 +415,7 @@ def main_train(args):
         }
     config['max_hours'] = args.max_hours
     config['mix'] = mix
+    config['speed_cap'] = training_rules.SAFE2_SPEED
     config['finetune'] = finetune
     ckpt_dir = os.path.join(exp_dir, 'checkpoints')
     with open(os.path.join(exp_dir, 'config.json'), 'w') as f:
@@ -418,7 +424,7 @@ def main_train(args):
     log_f = open(os.path.join(exp_dir, 'train.log'), 'a', encoding='utf-8')
     sys.stdout, sys.stderr = _Tee(sys.__stdout__, log_f), _Tee(sys.__stderr__, log_f)
     print('experiment:', exp_dir, '(parent: %s)' % config['parent'] if config.get('parent') else '')
-    print('agent: %s | action: %s | reward: %s | target_kl: %s' % (AGENT_DIR, getattr(A, 'ACTION_MODE', 'pedal_steer_rate'), reward, target_kl))
+    print('agent: %s | action: %s | reward: %s (speed cap %.1f m/s) | target_kl: %s' % (AGENT_DIR, getattr(A, 'ACTION_MODE', 'pedal_steer_rate'), reward, training_rules.SAFE2_SPEED, target_kl))
     if any(finetune.values()) or args.lr is not None:
         print('fine-tuning: lr %g | %s' % (learning_rate, ', '.join('%s %s' % kv for kv in finetune.items())))
 
@@ -571,6 +577,8 @@ if __name__ == '__main__':
     parser.add_argument('--machine', default=None, help='override machine_id of Final Project/.machine.json')
     parser.add_argument('--agent', default='agent', help='agent folder: agent (A) | agent_camlidar (C) | agent_steer')
     parser.add_argument('--reward', default=None, help='reward variant of gym_carla/envs/training.py (default base)')
+    parser.add_argument('--speed-cap', type=float, default=None, help='cap of the progress reward of safe2 .. safe4 [m/s] '
+                        '(default 7.0; set it to the --cruise of collect_expert.py)')
     parser.add_argument('--target-kl', type=float, default=None,
                         help='stop the PPO epochs of an update early when approx_kl > 1.5 x this (default off, 0 = off)')
     parser.add_argument('--lr', type=float, default=None, help=f'learning rate (default {learning_rate})')
