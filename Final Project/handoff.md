@@ -3,8 +3,8 @@
 > 이 파일은 **현재 상태의 스냅샷**이다. 이력을 덧붙이지 말고 각 섹션을 최신 내용으로 고쳐 쓴다.
 > 과거 경과는 맨 아래 "최근 작업 로그"(최근 5개까지)와 git log, `EXPERIMENTS.md`에 남긴다.
 
-**마지막 작업:** 2026-12-13 16:49 · 로컬 PC (`local`) · Claude Code (VS Code, 원격 세션에서 야간 자동 진행)
-**마감까지:** 7일 (2026-12-20 23:59)
+**마지막 작업:** 2026-12-14 02:45 · 로컬 PC (`local`) · Claude Code (VS Code, 원격 세션에서 야간 자동 진행)
+**마감까지:** 6일 (2026-12-20 23:59)
 
 ---
 
@@ -14,7 +14,7 @@
 |---|---|---|---|---|
 | — | 없음 | | | |
 
-- 실행 중인 학습·평가 없음 (BC 계수 비교 실험 두 개는 12-12 22:00 에 평가까지, `bc10` 추가 노이즈 측정은 12-13 01:24 에, `bc10` u80 확인 측정은 12-13 16:47 에 끝남. `agent_csteer_s/model.pth` 는 제출 후보로 되돌려 놓음, sha256 확인). 로컬 프로세스: CARLA 서버 `CarlaUE4-Win64-Shipping` PID 20116 (12-10부터 실행 중, 평가에 사용), 대시보드 python PID 24536.
+- 실행 중인 학습·평가 없음 (빠른 expert 실험은 12-14 02:28 에 측정까지 끝남. `agent_csteer_s/model.pth` 는 제출 후보로 되돌려 놓음, sha256 562b3ed8… 확인. CARLA 서버 설정도 원래대로 (`synchronous_mode` False) 확인). 로컬 프로세스: CARLA 서버 `CarlaUE4-Win64-Shipping` PID 20116 (12-10부터 실행 중, 평가에 사용), 대시보드 python PID 24536. **작업 폴더는 지금 브랜치 `exp/fast-expert` 에 있다** (§5; `main` 과의 차이는 `--cruise` · `--speed-cap` 옵션뿐).
 - 로컬 PC는 사용자가 집에서 원격으로 쓰므로 **끄기·재시작·로그아웃·VS Code 종료 금지**.
 
 **진행 상황 보기 (대시보드):** 프로젝트 conda 환경(로컬 `carla` / 연구실 `ye`)에서 `python "Final Project/tools/dashboard.py"` (저장소 루트 기준, 기본 포트 8765) → http://127.0.0.1:8765.
@@ -27,6 +27,7 @@
 - 지금까지의 공식 점수:
   - **IL만 (RL 미포함, 제출 불가): DS 100.00** — `il-expert`, `il-dagger1` 둘 다 3회 모두 완주·무위반.
   - **RL 포함 최고: DS 100.00** — `csteer-s-il-ppo-safe3` (보상 `safe3`) update 20/40/60/80/100 모두 3회 완주·무위반, **update 20 과 update 100 은 30회 반복도 각각 30/30 회 100.00**. `csteer-s-il-ppo-safe4` (보상 `safe4`) 5개와 `csteer-s-il-ppo` (보상 `safe2`) 5개, `csteer-s-il-ppo-safe3-bc10` (BC 계수 10) 5개도 3회 평가는 모두 100.00 이다. 이 중 **`bc10` u80 은 30회 반복도 30/30 회 100.00** 이라 대안 후보다 (§12). 나머지는 후보로 쓰지 않는다 (§9). BC 보조 손실을 뺀 `…-bc0` 은 u40 83.66 / u80 77.42 / u100 78.99 로 떨어진다. 처음부터 PPO 한 것 중 최고는 `csteer-kl-stall` u200 DS 17.22.
+  - **빠른 expert (12-14, 브랜치 `exp/fast-expert`)**: expert 순항을 9 m/s 로 올려 파이프라인 전체를 다시 한 `csteer-s-il-ppo-v9-bc10` 은 5개 체크포인트 모두 3회 평가 100.00 이고 **주행 시간이 164–168 s** (기존 193–197 s) 로 줄었다. 그러나 노이즈 주행에서 S1 실패가 u20 17/40 · u100 11/40 (기존 `bc10` 은 0/30 · 1/60) 이라 **후보로 쓰지 않는다** (§9). 시간은 점수에 없다.
 - **현재 제출 후보: `csteer-s-il-ppo-safe3` update 20** (`agent_csteer_s/model.pth`, sha256 562b3ed8…). 공식 평가 36회(3 + 30 + 12-13 재확인 3) 모두 DS 100.00 · 완주 · 위반 0, S1 구간 8회 통과, **행동 노이즈(std 0.3 / 0.06) 주행 100회 (S1 90 + 전체 코스 10) 에서 도로가 비기 전 출발 0회 · 충돌 0**. 같은 실행의 update 100 도 공식 평가 33회 모두 100.00 이지만 노이즈 S1 30회 중 4회 보행자가 남아 있는데 통과해서 뺐다. update 20 은 critic 워밍업 10 update 뒤 **PPO 로 actor 를 10 update (20,480 step) 학습**한 모델이다 → RL 비중이 작다는 점은 §12 의 결정 사항.
 - 과제 규정상 최종 정책에 RL이 포함돼야 하므로, 제출 후보는 PPO 미세조정을 거친 체크포인트 중에서 고른다. 기준은 공식 평가 DS와 **S1 정지 여유**(보행자와의 최소 간격) 둘 다.
 
@@ -44,12 +45,12 @@
   | `agent_camlidar_steer/` (C-steer) | C와 같음 | [pedal, 조향각] → dict | `model.pth` = `csteer-kl-stall` u200 (DS 17.22) |
   | **`agent_csteer_s/` (C-steer-s)** | C-steer + **경로 진행 거리 `route_s` 위치 인코딩 13개** (obs 14,512), 헤드 256×2 | [pedal, 조향각] → dict | 초기 std 0.15 / 0.04. `model.pth` = `csteer-s-il-ppo-safe3` **update 20** (IL + PPO, DS 100) |
 
-- **`collect_expert.py` (신규)**: 규칙 기반 expert로 데이터 자동 수집 (키보드 불필요). 과제 규정의 "규칙 기반 제어기는 데이터 수집용으로만 허용"에 해당하며, 에이전트 폴더는 이 파일을 쓰지 않는다. 기능: expert 주행 기록, 노이즈 주입(DART: 실행 행동만 흔들고 라벨은 expert), DAgger(`--policy`, `--beta`, `--learner-std`), `--check-eval`(expert의 공식 평가 점수).
+- **`collect_expert.py` (신규)**: 규칙 기반 expert로 데이터 자동 수집 (키보드 불필요). 과제 규정의 "규칙 기반 제어기는 데이터 수집용으로만 허용"에 해당하며, 에이전트 폴더는 이 파일을 쓰지 않는다. 기능: expert 주행 기록, 노이즈 주입(DART: 실행 행동만 흔들고 라벨은 expert), DAgger(`--policy`, `--beta`, `--learner-std`), `--check-eval`(expert의 공식 평가 점수). 브랜치 `exp/fast-expert` 에는 `--cruise` (순항 속도, 기본 7.0) 가 더 있다.
 - `train_il.py`: 여러 데이터 폴더(`a,b,c`), 관측 자동 재구성, `--epochs`·`--lr`·`--steer-weight`, epoch별 경과 시간.
-- `train_rl.py`: `--reward {base,stall,safe,safe2,safe3,safe4}`, `--target-kl`, **미세조정 옵션** `--lr`, `--critic-lr`, `--critic-warmup`, `--critic-detach`, `--freeze-obs-norm`, `--bc-data`·`--bc-coef`·`--bc-steer-weight`, `--mix`. 모두 기본값은 꺼짐(기존 실행과 동작 동일), 값은 `config.json`에 기록되고 `--resume` 때 이어받는다.
+- `train_rl.py`: `--reward {base,stall,safe,safe2,safe3,safe4}`, `--target-kl`, **미세조정 옵션** `--lr`, `--critic-lr`, `--critic-warmup`, `--critic-detach`, `--freeze-obs-norm`, `--bc-data`·`--bc-coef`·`--bc-steer-weight`, `--mix`. 모두 기본값은 꺼짐(기존 실행과 동작 동일), 값은 `config.json`에 기록되고 `--resume` 때 이어받는다. 브랜치 `exp/fast-expert` 에는 `--speed-cap` (`safe2`–`safe4` 의 진행 보상 상한, 기본 7.0) 이 더 있다.
 - **`tools/margin_probe.py` (신규, 측정 전용)**: 체크포인트를 결정적 정책으로 주행시키고 시뮬레이터에서 안전 여유(S1 정지 위치, 보행자와의 최소 간격, 보행자가 있는 동안의 서행 거리, expert 주행선과의 거리)를 읽는다. `--env eval` 이면 공식 코스, `--std` 로 행동 노이즈, `--mix full:1` 로 전체 코스. 에이전트 폴더와 무관.
 - 설계 설명 페이지 (아티팩트, 비공개): https://claude.ai/artifact/5Kxn8v6R6tcUqMeeoG5vSJ (IL → PPO 전환 전 내용)
-- **실험 해설 페이지** (12-13, 배경지식 없는 독자용): `docs/experiments_explained.html` — 실험 1–14 의 목적 · 설계 · 결과 · 해석, 코스 그림, 용어 풀이, 후보 비교. 같은 내용의 아티팩트 (비공개): https://claude.ai/artifact/N7r9s1LN895Jqym44Hpw8d . 새 실험을 하면 이 파일도 고친다.
+- **실험 해설 페이지** (12-13, 배경지식 없는 독자용): `docs/experiments_explained.html` — 실험 1–15 의 목적 · 설계 · 결과 · 해석, 코스 그림, 용어 풀이, 후보 비교. 같은 내용의 아티팩트 (비공개): https://claude.ai/artifact/N7r9s1LN895Jqym44Hpw8d . 새 실험을 하면 이 파일도 고친다 (12-14 에 빠른 expert 실험을 "5단계 · 실험 15" 로 추가, 아티팩트도 같은 내용으로 갱신).
 
 ## 4. 현재 모델·알고리즘 구조
 
@@ -80,9 +81,10 @@
 | `collect_data.py` | `--agent` | 카메라 에이전트 센서 녹화 |
 | **`tools/margin_probe.py` (신규)** | 체크포인트의 안전 여유 측정 | 공식 평가 3회로는 S1 정지 붕괴가 안 보임 (§9) |
 | `CLAUDE.md` §6 | 옵션으로 고르는 변형은 main에서 허용 | 학습 중 브랜치 전환 없이 비교 |
+| `collect_expert.py`, `train_rl.py`, `training.py` (**브랜치 `exp/fast-expert` 만**, `d9e030f`) | `--cruise`, `--speed-cap` 옵션 (기본값 그대로), 주석 | 빠른 expert 실험. 효과가 없어 main 에 merge 하지 않음 |
 
 RELEASE·STRICT 파일 변경 없음 (`check_skeleton.py` OK / 경고 5: 각 agent 폴더 `training/` 비어 있음, 제출 전 처리).
-**커밋·push**: 12-12 에 위 신규·수정 파일과 실험 기록을 (`88c6d8a`), 12-13 에 BC 계수 실험 두 개의 폴더와 기록을 (`3f34b6e`), `bc10` 추가 노이즈 측정과 후보 재확인 기록을 (`798d277`) 커밋하고 push 했다 (모두 사용자 요청). `bc10` u80 확인 측정 기록은 `4d2c558` 로 커밋·push 했다. **그 뒤의 변경은 아직 커밋 전**: `docs/experiments_explained.html` (신규) 와 `handoff.md`.
+**커밋·push**: `main` 은 `43017f3` 까지 커밋·push 됨 (12-12 `88c6d8a`, 12-13 `3f34b6e` · `798d277` · `4d2c558` · `43017f3`, 모두 사용자 요청). **브랜치 `exp/fast-expert`** (12-13, 사용자 제안): 옵션 추가를 `d9e030f` 로 커밋, **push 안 함**. **아직 커밋 전 (사용자 확인 대기, §12)**: ① 빠른 expert 실험 폴더 세 개 (`student/experiments/20261214-0008…`, `…-0021…`, `…-0024…`; 브랜치에 커밋할 것), ② `EXPERIMENTS.md` · `handoff.md` 의 이 실험 기록과 `docs/experiments_explained.html` (실험 15 추가) (규칙대로 `main` 에서 커밋할 것).
 
 ## 6. 학습 설정과 실행 명령 (`Final Project/student/`에서, conda 로컬 `carla` / 연구실 `ye`, CARLA 서버 먼저 실행)
 
@@ -111,6 +113,8 @@ python ../tools/margin_probe.py --std 0.3,0.06 --episodes 30 --ckpts ...        
 python "../tools/check_skeleton.py"
 ```
 
+빠른 expert (브랜치 `exp/fast-expert` 에서만): 1) · 3) 의 `collect_expert.py` 에 `--cruise 9.0`, 4) 에 `--speed-cap 9.0` 을 붙이고 데이터 폴더를 `*_v9` 로 둔다.
+
 속도 (로컬 2080 Ti): 수집 약 50 step/s (30 에피소드 ≈ 10분), 공식 평가 3회 ≈ 2.5분(완주 시), PPO 48 s/update.
 **주의: 클라이언트가 없는 CARLA 서버는 계속 렌더링하며 GPU를 점유한다.** 그 상태에서 `train_il.py`를 돌리면 20배 느리다 (21분 ↔ 1분). IL 학습 중에는 서버 렌더링을 멈춘다: 서버에 접속해 `synchronous_mode=True`로 두고 tick을 보내지 않으면 되고, 끝나면 원래 설정으로 되돌린다 (이번에는 임시 스크립트로 처리, 저장소에는 없음).
 
@@ -122,7 +126,9 @@ python "../tools/check_skeleton.py"
 | PPO 미세조정 `20261212-1308_local_csteer-s-il-ppo-safe4` (보상 `safe4`) | DS 100.00 (u20·u40·u60·u80·u100 각 3회). S1 구간 8회씩 전부 통과. 노이즈 주행: u20 은 40회 중 1회, u100 은 40회 중 2회 도로가 비기 전 출발 → `safe3` 보다 낫다는 근거 없음 | `experiments/<ID>/checkpoints/` (update_10…100) |
 | PPO 미세조정 `20261212-1805_local_csteer-s-il-ppo-safe3-bc10` (보상 `safe3`, **BC 계수 10**) | DS 100.00 (u20·u40·u60·u80·u100 각 3회). S1 구간 8회씩 전부 통과. bc_loss 가 0.001 로 유지됨 (계수 2.0 은 0.005 까지 증가). 노이즈 S1 30회씩, 도로가 비기 전 통과: u20 0 · u40 0 · u60 1 · u80 0 · u100 1회. u100 은 시드를 바꿔 30회 더 재서 0회 (u100 합 1/60). **u80 확인 (12-13)**: 공식 평가 30회 30/30 회 100.00 (194–196 s), 노이즈 S1 60회 + 전체 코스 10회를 더 재서 u80 은 노이즈 100회 중 도로가 비기 전 통과 0회 (1회는 간격 5.4 m 에서 조금 일찍 출발) | `experiments/<ID>/checkpoints/` (update_10…100). u80 을 `promote_model.py` 로 저장한 파일의 sha256 은 29b3dddc… (`models/agent_csteer_s_backup_20261213-164715.pth` 가 그 파일) |
 | PPO 미세조정 `20261212-2005_local_csteer-s-il-ppo-safe3-bc0` (보상 `safe3`, **BC 보조 손실 없음**) | **DS u20 100.00 / u40 83.66 / u60 100.00 / u80 77.42 / u100 78.99** (보행자 충돌·차선 이탈). 학습 중 S1 보행자 충돌 24회. 노이즈 S1 30회: u100 은 10회 (충돌 3 포함), u20 도 1회 | `experiments/<ID>/checkpoints/` (update_10…100) |
+| PPO 미세조정 `20261214-0024_local_csteer-s-il-ppo-v9-bc10` (**expert 9 m/s**, 보상 `safe3`, BC 계수 10, 브랜치 `exp/fast-expert`) | DS 100.00 (u20·u40·u60·u80·u100 각 3회, **164–168 s**). S1 구간 8회씩: u40–u100 은 8/8, **u20 은 1회 보행자 충돌**. 노이즈 S1 30회: **u20 13회 · u100 7회 실패** (대부분 보행자 충돌), 노이즈 전체 코스 10회: u20 4회 · u100 4회 실패. 후보로 쓰지 않음 | `experiments/<ID>/checkpoints/` (update_10…100) |
 | PPO 미세조정 `20261212-0246_local_csteer-s-il-ppo` (보상 `safe2`) | DS 100.00 (u20·u40·u60·u80·u100 각 3회). S1 정지 여유는 u20–u60 만 IL 수준, u80·u100 은 무너짐 (§9) | `experiments/<ID>/checkpoints/` (update_10…100) |
+| IL `20261214-0021_local_il-dagger1-v9`, `20261214-0008_local_il-expert-v9` (expert 9 m/s) | 둘 다 **DS 100.00** (3회 완주·무위반, 164–166 s). RL 미포함. 노이즈 측정 안 함 | `experiments/<ID>/model.pth` |
 | IL `20261212-0240_local_il-dagger1` | **DS 100.00** (3회 완주·무위반). RL 미포함, PPO 시작점 | `experiments/<ID>/model.pth` |
 | IL `20261212-0202_local_il-expert` | **DS 100.00** (3회 완주·무위반). RL 미포함 | `experiments/<ID>/model.pth` |
 | `20261211-1626_local_csteer-kl-stall` | DS 17.22 (u200) — 처음부터 PPO 한 것 중 최고 | `agent_camlidar_steer/model.pth` = u200 |
@@ -130,7 +136,7 @@ python "../tools/check_skeleton.py"
 | R3 `20261211-0449_local_r3-steer` | DS 9.26 (update 20) | `agent_steer/model.pth` = update 20 |
 | C-steer `0911`, C `1555`, R1, R2 | DS 0 / 미평가 | 각 폴더 `checkpoints/` |
 
-데이터 (git 제외, `student/data/`): `expert/` 30 에피소드 965 MB, `dagger_probe/` 4, `dagger1/` 18. 수집·학습 로그 `data/logs/`.
+데이터 (git 제외, `student/data/`): `expert/` 30 에피소드 965 MB, `dagger_probe/` 4, `dagger1/` 18. 빠른 expert 용: `expert_v9/` 830 MB, `dagger_probe_v9/` 206 MB, `dagger1_v9/` 466 MB. 수집·학습 로그 `data/logs/`.
 평가 로그: `experiments/<ID>/eval/*.log`.
 
 ## 8. 환경 상태 (PC별)
@@ -154,6 +160,7 @@ python "../tools/check_skeleton.py"
 | 대기 중인 CARLA 서버가 GPU를 점유해 IL 학습이 20배 느림 | 해결: IL 학습 중 서버 렌더링 정지 (§6) |
 | IL 정책 + 탐색 노이즈 std 0.25/0.06 에서 S1 보행자 충돌 1회(full 7회 중), S3 구간 시작(3차로) 충돌 1회 | 완화: 초기 std 0.15/0.04, 해당 상태를 DAgger 데이터에 포함, PPO 학습에서 S2·S3 구간 시작 제외 |
 | **PPO 미세조정(`safe2`)을 오래 하면 S1 정지가 무너짐.** S1 구간 8회 측정(결정적 정책)에서 보행자와의 최소 간격 평균: IL 6.58 / u20 6.56 / u40 6.55 / u60 6.57 / u80 2.96 / u100 4.13 m. u80 은 4/8 회 보행자가 도로에 있는데 횡단보도 통과, u100 은 2/8 회 충돌. 횡단보도 앞에서 옆으로 최대 2.2 m 비켜 감. u60 은 공식 코스 추가 1회에서 보행자 충돌 (DS 46.51) | **부분 해결: 보상 `safe3`** (보행자 앞 속도 제한). 같은 설정에서 보상만 바꾼 `1021` 실행은 노이즈 없이는 u100 까지 S1 8/8 통과, 최소 간격 6.5–6.7 m, 도로가 비기 전 출발 0회, 학습 중 충돌 0. **그러나 행동 노이즈(std 0.3 / 0.06) S1 30회에서 u100 은 4회 보행자가 남아 있는데 통과** (IL · u20 은 0회). 할인(γ 0.99) 때문이라고 보고 대기 보상을 준 **`safe4` 도 해결하지 못함**: 노이즈 주행에서 u100 은 40회 중 2회, u20 도 40회 중 1회 도로가 비기 전 출발 (충돌 0). 표본이 작아 `safe3` 와 구분되지 않는다. **BC 계수 비교** (보상 `safe3`, 노이즈 S1 30회에서 u100 이 도로가 비기 전 통과한 횟수): 계수 0 은 10회 (충돌 3 포함, 공식 DS 도 78.99), 계수 2.0 은 4회, 계수 10.0 은 1회. BC 보조 손실이 S1 정지를 지키는 핵심이고 계수가 클수록 낫지만, 계수 10 (bc_loss 가 0.001 로 유지됨) 에서도 0 이 되지는 않았다. 계수 10 실행을 더 잰 결과 (노이즈 S1, 체크포인트당 30회, u100 은 60회): u20 0 / u40 0 / u60 1 / u80 0 / u100 1 → 합 2/180. update 가 늘어도 실패가 늘지 않는다 (계수 2.0 은 u100 에서 4/30). **u80 은 `safe3` u20 과 같은 구성으로 더 쟀다** (노이즈 S1 60회 + 전체 코스 10회 추가, 합 100회): 간격 5 m 미만 통과 0회 · 충돌 0. 다만 S1 1회는 보행자가 다 나가기 직전에 출발했다 (최소 간격 5.4 m, 도로가 비는 순간 2.7 m/s; `safe3` u20 은 100회 모두 6.2 m 이상 · 0.9 m/s 이하). 공식 평가 30회도 30/30 회 100.00 → `bc10` u80 은 `safe3` u20 과 거의 같은 수준의 대안 후보 (§12). **대응: PPO 를 짧게 한 `safe3` u20 을 후보로 사용** (노이즈 100회 중 0회, IL 과 같은 수준). update 20 은 네 실행(`safe2`·`safe3`·`safe4`·`bc10`)을 합쳐 200회 중 1회, update 100 은 세 실행(`safe3`·`safe4`·`bc10`)을 합쳐 130회 중 7회. 미세조정을 길게 해도 유지되게 하는 방법은 미해결 (§11-3) |
+| **expert 를 9 m/s 로 올리면 S1 정지가 약해짐** (`csteer-s-il-ppo-v9-bc10`, 12-14). 공식 평가는 15회 모두 100.00 · 164–168 s 이지만, 노이즈(std 0.3 / 0.06) 주행에서 u20 은 40회 중 17회, u100 은 40회 중 11회 실패 (대부분 횡단보도 보행자 충돌; 7 m/s `bc10` 은 0/30 · 1/60). 노이즈 없는 S1 8회에서도 u20 이 1회 충돌, PPO 학습 중에도 보행자 충돌 4회. 정지하지 못한 경우와 정지 후 일찍 출발한 경우가 섞여 있다. S2 앞차 추종 (간격 14 m 이상) 과 S3 는 문제 없었음 | **채택 안 함** (점수 이득이 없음). 원인 미확인: DAgger 재학습의 val loss 가 0.038 로 7 m/s (0.007) 보다 컸고 bc_loss 도 2배 → 모방이 덜 정확. IL 모델(`il-expert-v9` · `il-dagger1-v9`)의 노이즈 측정을 하지 않아 약점이 IL 에서 왔는지 PPO 에서 왔는지 모른다 (§11-6) |
 | **공식 평가 3회로는 위 문제가 안 보임** (15회 모두 DS 100). 평가는 완전히 결정적이지 않다: 같은 모델의 주행 시간이 187–195 s 로 달라지고, 드물게 실패가 섞인다 | 대응: 체크포인트는 공식 평가 + S1 정지 여유 측정으로 고르고, 최종 후보는 공식 평가를 더 많이 반복한다 |
 | 학습 return과 공식 점수 불일치 | 대응: 체크포인트는 `evaluate.py`로 고른다 |
 | C(12-10) 정지 정책, C-steer(12-11) 붕괴 | 원인 확인·대응 완료 (pedal 0.5, 조향각 출력, target_kl) |
@@ -168,6 +175,7 @@ python "../tools/check_skeleton.py"
 - S1 정지 여유 측정 (`tools/margin_probe.py`, 학습 환경 S1 구간 8회, 결정적 정책): `safe2` 실행의 IL + 체크포인트 5개 (§9), `safe3` · `safe4` · `bc10` 실행의 체크포인트 5개씩 (전부 8/8), `bc0` 실행의 5개 (u20 만 정상, u40 은 4/8 회 보행자 옆 통과, u60 · u100 은 충돌 1회씩). `safe2` 체크포인트는 공식 코스 추가 1회씩: u60 만 DS 46.51, 나머지 100.
 - 행동 노이즈(std 0.3 / 0.06) 측정: S1 30회씩 (IL, `safe2` u20, `safe3` u20·u100, `safe4` u20·u100), `safe3` u20 은 seed 를 바꿔 60회 더, 전체 코스 10회씩 (IL, `safe3` u20, `safe4` u20·u100). 전부 완주 · 충돌 0. 도로가 비기 전 출발: IL 0/40, `safe3` u20 0/100, `safe4` u20 1/40, `safe4` u100 2/40, `safe3` u100 4/30, `bc10` u20 0/30 · u40 0/30 · u60 1/30 · u80 0/100 (S1 90 + 전체 코스 10; 1회는 간격 5.4 m 에서 조금 일찍 출발) · u100 1/60 (시드 7 로 30회 + 시드 11 로 30회), `bc0` u20 1/30 · u100 10/30 (충돌 3 포함). 전체 코스 50회 (`bc10` u80 10회 포함) 에서 앞차와의 최소 간격 38 m 이상, expert 주행선과의 최대 거리 1.73 m 이하.
 - IL 정책 + 노이즈(std 0.2/0.05) full 4회 전부 무충돌 완주 (학습 환경).
+- **빠른 expert (9 m/s, 브랜치 `exp/fast-expert`, 12-14)**: expert 공식 평가 3회 100.00 (166 s). expert 수집 30 에피소드 중 29 완주 (노이즈 full 1회 S3 앞 충돌). `evaluate.py` 3회: `il-expert-v9` 100.00, `il-dagger1-v9` 100.00, `csteer-s-il-ppo-v9-bc10` u20·u40·u60·u80·u100 각 100.00 (164–168 s). S1 구간 8회씩: u20 7/8 (보행자 충돌 1), u40–u100 8/8. 노이즈 S1 30회: u20 13 · u100 7회 실패. 노이즈 전체 코스 10회: u20 4 · u100 4회 실패 (완주 15회에서 앞차와의 최소 간격 14.1 m, expert 주행선과의 최대 거리 1.34 m).
 - PPO 미세조정 명령: 스모크 3 update (워밍업 → PPO 전환, BC 손실, `--mix`, `safe2`) 후 본 실행 시작.
 
 **검증 완료 (오프라인)**
@@ -177,6 +185,7 @@ python "../tools/check_skeleton.py"
 - 다른 시드에서 IL·PPO 재현성 (지금까지 seed 42 한 번씩).
 - 다른 PC·GPU 에서의 점수 (카메라 렌더링이 달라질 수 있음). 채점 환경과 가장 가까운 확인은 연구실 PC 평가.
 - S2·S3 구간만 따로 뗀 안전 여유 측정은 안 함 (노이즈 전체 코스 50회와 공식 평가에서 위반 0 인 것만 확인).
+- 빠른 expert: IL 모델 두 개의 노이즈 측정, u40–u80 의 노이즈 측정, S1 약점의 원인.
 - `--resume`으로 미세조정 실행 재개 (옵션 이어받기는 코드상 구현, 실제 재개는 안 해 봄).
 - 연구실 PC(RTX 4070)에서의 재현.
 
@@ -187,21 +196,23 @@ python "../tools/check_skeleton.py"
 3. (선택, 사용자 승인 후) PPO 를 길게 해도 S1 정지가 유지되게 하는 실험. BC 계수는 클수록 나았으나 (0 → 2 → 10 에서 10 → 4 → 1 회) 0 이 되지 않았다. 남은 후보: 학습 주행에 행동 노이즈 구간을 넣어 PPO 가 흔들린 상태에서도 벌점을 받게, BC 데이터에 더 큰 노이즈(std 0.3)의 DAgger 주행을 추가, γ 를 0.995 이상으로. `bc10` u40–u100 노이즈 측정은 끝냈다 (§9): 실패 2/180 으로 적지만 `safe3` u20 보다 낫다는 근거는 없어 후보를 바꾸지 않았다.
 4. 강건성: 다른 시드로 IL·PPO 재학습 (seed 42 결과가 우연이 아닌지).
 5. 제출 전: `agent_csteer_s/` → 제출 폴더명 `agent/` 구성 확인, `training/`에 학습 코드 사본(`collect_expert.py`, `train_il.py`, `train_rl.py`, `training.py`), `make_submission.py`, `/compliance-check`.
-6. 실험 해설 페이지 (`docs/experiments_explained.html`) 와 `handoff.md` 를 커밋·push (사용자 확인 후).
+6. (선택, 사용자 승인 후) 빠른 expert 의 S1 약점이 어디서 생겼는지 확인: `il-expert-v9` · `il-dagger1-v9` 를 같은 노이즈 S1 30회로 잰다 (모델당 약 7분). IL 모델도 약하면 9 m/s 접근 자체(제동 여유)의 문제, IL 은 괜찮으면 PPO 단계의 문제다. 점수에는 영향이 없으므로 보고서에 원인을 쓰고 싶을 때만.
+7. 빠른 expert 실험 폴더 (브랜치 `exp/fast-expert`) 와 기록 · 해설 페이지 (`main`) 를 커밋·push (사용자 확인 후, §12).
 
 ## 12. 결정이 필요한 사항 / 사용자 확인 대기
 
 - **expert 사용 방식 확인**: 규칙 기반 expert가 시뮬레이터 정보(보행자·차량 위치)를 읽어 데이터를 만든다. README §10 "Rule-based controllers only for collecting training data"에 해당한다고 판단해 진행했다. 최종 정책은 `sensors`만 입력받는 신경망이고 PPO 학습을 거친다. 조교 확인이 필요하다고 보면 문의.
 - **Windows Update 일시 중지** (설정 → Windows 업데이트 → 업데이트 일시 중지): 야간 자동 재시작 방지. 관리자 권한이 필요해 사용자가 직접.
 - **제출 후보 선택 (RL 비중)**: 지금 `agent_csteer_s/model.pth` 는 `safe3` u20 (PPO 로 actor 10 update). 대안은 `bc10` u80 (BC 계수 10, PPO 로 actor 70 update). 둘 다 공식 평가 30회 반복 30/30 회 100.00, 노이즈 100회 중 간격 5 m 미만 통과 0회 · 충돌 0. 차이: `safe3` u20 은 노이즈 주행의 정지 여유가 조금 더 깨끗하고 (최소 간격 6.2 m ↔ `bc10` u80 은 1회 5.4 m), `bc10` u80 은 RL 학습량이 7배라 "RL 포함" 근거와 보고서 서술 (BC 계수를 키우면 PPO 를 오래 해도 S1 정지 유지) 에 유리하다. 점수(DS)는 같다. 연구실 PC 에서 둘 다 재 본 뒤 정하는 것을 권함. 바꾸려면 `python promote_model.py experiments/20261212-1805_local_csteer-s-il-ppo-safe3-bc10 update_80 --agent agent_csteer_s`.
+- **빠른 expert 실험 마무리 (12-14)**: 결과는 "더 빠르지만 덜 안전" 이라 후보를 바꾸지 않았다. 남은 결정: ① 실험 폴더 세 개를 브랜치 `exp/fast-expert` 에 커밋하고 브랜치를 push 할지, ② `EXPERIMENTS.md` · `handoff.md` 기록과 해설 페이지를 `main` 에 커밋·push 할지, ③ 원인 확인 측정 (§11-6, 약 15분) 을 할지. 브랜치는 merge 하지 않고 보고서 근거로만 남기는 것을 권함.
 - 연구실 → 로컬 zip 이동 매체 (USB / InPrivate 클라우드).
 
 ---
 
 ## 최근 작업 로그 (최근 5개만 유지, 오래된 것부터 삭제)
 
-- 2026-12-12 · local · 노이즈 측정에서 `safe3` u100 의 약점 확인 (4/30 회 보행자 통과). 보상 `safe4` (대기 보상) 추가, `csteer-s-il-ppo-safe4` 시작 (13:08).
 - 2026-12-12 · local · `csteer-s-il-ppo-safe4` 종료: 5개 체크포인트 모두 공식 DS 100.00 이지만 노이즈 측정에서 `safe3` 보다 낫지 않음. `safe3` u20 공식 평가 30회 30/30, 노이즈 100회 중 실패 0 → **제출 후보 = `safe3` u20**. 커밋.
 - 2026-12-12 · local · 커밋 `88c6d8a` push. BC 계수 비교: `bc10` (계수 10) 은 5개 모두 DS 100.00 · 노이즈 S1 u100 실패 1/30, `bc0` (BC 없음) 은 u40 83.66 / u80 77.42 / u100 78.99 · 학습 중 보행자 충돌 24회. 제출 후보는 그대로 `safe3` u20.
 - 2026-12-13 · local · BC 계수 실험 커밋 `3f34b6e` push. `bc10` 추가 노이즈 측정 (S1 30회씩): u40 0 · u60 1 · u80 0 · u100 (시드 11) 0 → 5개 체크포인트 합 2/180. 제출 후보는 그대로 `safe3` u20.
 - 2026-12-13 · local · 기록 커밋 `798d277` push. 후보 `safe3` u20 공식 평가 3회 재확인 (모두 100.00). `bc10` u80 확인 측정: 공식 평가 30/30 회 100.00, 노이즈 S1 60회 + 전체 코스 10회에서 간격 5 m 미만 통과 0회 (1회는 5.4 m 에서 조금 일찍 출발) → 대안 후보. `model.pth` 는 `safe3` u20 그대로.
+- 2026-12-14 · local · 해설 페이지 커밋 `43017f3` push. 브랜치 `exp/fast-expert` 에서 빠른 expert (9 m/s) 실험: IL · DAgger · PPO 모두 공식 DS 100.00, 주행 164–168 s (기존 193–197 s). 그러나 노이즈 주행의 S1 실패가 u20 17/40 · u100 11/40 → 채택 안 함. `model.pth` 는 `safe3` u20 그대로. 실험 폴더와 기록은 커밋 전.
