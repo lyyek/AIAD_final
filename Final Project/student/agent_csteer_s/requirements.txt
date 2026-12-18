@@ -1,0 +1,6 @@
+# Written by make_submission.py: the packages your agent used, with the versions on your PC.
+# The TAs install exactly these for your agent (on top of Python 3.12 + CARLA 0.9.16).
+# To add a package yourself, write it below the last line (it is kept).
+numpy==1.26.4
+torch==2.14.1
+# added by you

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CARLA 자율주행 강화학습 실험 해설</title>
-<meta name="claude:search" content="CARLA 시뮬레이터에서 자율주행 정책을 강화학습으로 학습시킨 실험 14개를 순서대로 정리한 해설 문서. 실험마다 무엇을 보려고 했는지, 실험 설계, 결과, 해석을 카드로 보여 주고, 점수 변화와 보행자 앞 정지 여유를 차트와 표로 설명한다. 배경지식이 없는 독자를 위한 코스 그림과 용어 풀이가 있다. 실험 보고서, 실험 노트, 연구 기록 요약.">
+<meta name="claude:search" content="CARLA 시뮬레이터에서 자율주행 정책을 강화학습으로 학습시킨 실험 15개를 순서대로 정리한 해설 문서. 실험마다 무엇을 보려고 했는지, 실험 설계, 결과, 해석을 카드로 보여 주고, 점수 변화와 보행자 앞 정지 여유를 차트와 표로 설명한다. 배경지식이 없는 독자를 위한 코스 그림과 용어 풀이가 있다. 실험 보고서, 실험 노트, 연구 기록 요약.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -233,14 +233,14 @@ details.tv .tbl-wrap { margin-top: 10px; }
 <div class="wrap">
 
 <header class="page-head">
-  <div class="eyebrow">실험 기록 · 2026-12-10 ~ 12-13 · 문서 기준일 2026-12-13</div>
+  <div class="eyebrow">실험 기록 · 2026-12-10 ~ 12-14 · 문서 기준일 2026-12-18</div>
   <h1>CARLA 자율주행 강화학습 실험 해설</h1>
-  <p class="lede">가상 도시에서 차를 스스로 운전하는 신경망을 만들며 나흘 동안 진행한 실험 14개를 순서대로 정리했습니다. 실험마다 무엇을 보려고 했는지, 어떻게 설계했는지, 결과가 어땠는지, 그 결과를 어떻게 읽었는지를 적었습니다.</p>
+  <p class="lede">가상 도시에서 차를 스스로 운전하는 신경망을 만들며 닷새 동안 진행한 실험 15개를 순서대로 정리했습니다. 실험마다 무엇을 보려고 했는지, 어떻게 설계했는지, 결과가 어땠는지, 그 결과를 어떻게 읽었는지를 적었습니다.</p>
   <div class="facts">
     <div class="fact"><span class="fact-label">현재 최고 공식 점수</span><span class="fact-value">100.00</span><span class="fact-note">100점 만점 (Driving Score)</span></div>
-    <div class="fact"><span class="fact-label">후보 모델의 공식 평가</span><span class="fact-value">36회 모두 100</span><span class="fact-note">완주, 충돌·차선 이탈 0</span></div>
-    <div class="fact"><span class="fact-label">학습 실행</span><span class="fact-value">14회</span><span class="fact-note">강화학습 12회, 모방학습 2회</span></div>
-    <div class="fact"><span class="fact-label">아직 확인 못 한 것</span><span class="fact-value">다른 PC · 시드</span><span class="fact-note">모든 측정이 PC 한 대, 시드 하나</span></div>
+    <div class="fact"><span class="fact-label">후보 모델의 공식 평가</span><span class="fact-value">46회 모두 100</span><span class="fact-note">PC 두 대에서. 완주, 충돌·차선 이탈 0</span></div>
+    <div class="fact"><span class="fact-label">학습 실행</span><span class="fact-value">17회</span><span class="fact-note">강화학습 13회, 모방학습 4회</span></div>
+    <div class="fact"><span class="fact-label">아직 확인 못 한 것</span><span class="fact-value">다른 시드</span><span class="fact-note">모든 학습을 시드 하나로 한 번씩만</span></div>
   </div>
 </header>
 
@@ -256,6 +256,7 @@ details.tv .tbl-wrap { margin-top: 10px; }
     <li><a href="#stage2">2단계 · 시범을 보고 배우기</a></li>
     <li><a href="#stage3">3단계 · 강화학습으로 다듬기</a></li>
     <li><a href="#stage4">4단계 · 무엇이 정지를 지키는가</a></li>
+    <li><a href="#stage5">5단계 · 더 빨리 달릴 수 있는가</a></li>
     <li><a href="#conclusion">종합 결론</a></li>
     <li><a href="#all-runs">전체 실험 표</a></li>
   </ol>
@@ -271,6 +272,7 @@ details.tv .tbl-wrap { margin-top: 10px; }
       <li><strong>시범을 따라 배우면 바로 100점이 나왔습니다.</strong> 다만 과제 규정상 최종 모델에는 강화학습이 포함돼야 해서, 이 모델을 강화학습의 출발점으로 썼습니다.</li>
       <li><strong>강화학습을 오래 할수록 횡단보도 정지가 조금씩 무너졌습니다.</strong> 공식 평가 점수는 계속 100점이라 보이지 않았고, 따로 만든 측정으로 찾아냈습니다.</li>
       <li><strong>정지를 지키는 핵심은 "시범을 계속 복습시키는 항"이었습니다.</strong> 이 항을 빼면 공식 점수가 100점에서 77 – 84점으로 떨어졌습니다.</li>
+      <li><strong>더 빨리 달리게 하는 시도는 채택하지 않았습니다.</strong> 시범을 빠르게 해서 다시 학습하면 완주 시간이 15 % 줄지만, 횡단보도에서의 안전 여유가 크게 줄었습니다. 주행 시간은 점수에 들어가지 않습니다.</li>
     </ul>
   </div>
 
@@ -425,7 +427,7 @@ details.tv .tbl-wrap { margin-top: 10px; }
 <!-- ================================================================ 05 -->
 <section class="sec" id="roadmap">
   <div class="sec-head"><span class="sec-no">05</span><h2>전체 흐름</h2></div>
-  <p class="para">실험은 네 단계로 이어졌습니다. 각 단계는 앞 단계에서 막힌 문제를 풀려고 시작했습니다.</p>
+  <p class="para">실험은 다섯 단계로 이어졌습니다. 앞의 네 단계는 앞 단계에서 막힌 문제를 풀려고 시작했고, 마지막 단계는 100점을 얻은 뒤의 추가 시도입니다.</p>
   <div class="tbl-wrap">
     <table>
       <thead><tr><th>단계</th><th>풀려던 문제</th><th>한 일</th><th>결과</th></tr></thead>
@@ -434,6 +436,7 @@ details.tv .tbl-wrap { margin-top: 10px; }
         <tr><th>2단계<br>시범을 보고 배우기</th><td>횡단보도 앞 정지를 시행착오로 못 찾음</td><td>규칙 기반 expert의 시범을 따라 배움 (실험 8 · 9)</td><td>100점. 단, 강화학습이 없어 제출 불가</td></tr>
         <tr><th>3단계<br>강화학습으로 다듬기</th><td>규정상 강화학습이 들어가야 함</td><td>모방학습 모델을 PPO로 조심스럽게 미세조정, 보상을 세 가지로 비교 (실험 10 – 12)</td><td>100점 유지. 단, 오래 학습하면 횡단보도 정지가 무너짐</td></tr>
         <tr><th>4단계<br>무엇이 정지를 지키는가</th><td>정지가 왜 무너지고 무엇이 막아 주는지 모름</td><td>BC 보조 손실을 빼거나 키워서 비교 (실험 13 · 14)</td><td>BC 보조 손실이 핵심임을 확인. 제출 후보 2개 확보</td></tr>
+        <tr><th>5단계<br>더 빨리 달릴 수 있는가</th><td>같은 100점이라면 완주 시간을 줄일 수 있는지 궁금함</td><td>expert의 속도를 올려 시범 수집부터 전부 다시 함 (실험 15)</td><td>완주 시간 15 % 단축. 단, 횡단보도 안전 여유가 크게 줄어 채택 안 함</td></tr>
       </tbody>
     </table>
   </div>
@@ -640,7 +643,7 @@ details.tv .tbl-wrap { margin-top: 10px; }
         <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>보행자 가까이에서 빨리 움직이는 것 자체를 벌하면 정지가 유지되는지 봤습니다.</p></div>
         <div class="exp-cell"><h4>실험 설계</h4><ul><li>바꾼 것: 보상만 <code>safe2</code> → <code>safe3</code></li><li><code>safe3</code>: 도로 위 보행자까지의 거리로 허용 속도를 정하고(7 m 이내면 0), 넘은 만큼 벌점</li><li>측정에 S1 정지 여유와 노이즈 측정을 추가</li></ul></div>
         <div class="exp-cell"><h4>결과</h4><p>공식 평가 15회 모두 100점이고, update 20과 100은 30회씩 반복해도 전부 100점이었습니다. 흔들림 없이 잰 횡단보도 8회도 다섯 체크포인트 모두 통과했습니다. 하지만 노이즈 측정에서 update 100은 30회 중 4회 보행자가 있는데 지나갔습니다. update 20은 100회를 재도 0회였습니다.</p></div>
-        <div class="exp-cell read"><h4>해석</h4><p><code>safe3</code>는 무너지는 속도를 늦췄을 뿐 없애지는 못했습니다. 오래 학습할수록 약해지므로, 짧게 학습한 update 20을 제출 후보로 정했습니다.</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p><code>safe3</code>는 무너지는 속도를 늦췄을 뿐 없애지는 못했습니다. 오래 학습할수록 약해지므로, 이 시점에는 짧게 학습한 update 20을 제출 후보로 정했습니다.</p></div>
       </div>
     </article>
   </div>
@@ -796,22 +799,91 @@ details.tv .tbl-wrap { margin-top: 10px; }
   <div class="exps">
     <article class="exp" id="e15">
       <div class="exp-head">
-        <div class="exp-top"><span class="exp-no">확인 측정</span><h3>오래 학습한 체크포인트를 후보로 쓸 수 있는가</h3><span class="chip good">대안 후보 확보</span></div>
+        <div class="exp-top"><span class="exp-no">확인 측정</span><h3>오래 학습한 체크포인트를 후보로 쓸 수 있는가</h3><span class="chip good">최종 제출 후보로 채택</span></div>
         <div class="exp-meta">실험 13의 update 80 · 학습 없이 측정만 · 12-13 · 약 50분</div>
       </div>
       <div class="exp-grid">
-        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>현재 후보(실험 11의 update 20)는 강화학습을 짧게만 거쳤습니다. 강화학습을 7배 더 한 실험 13의 update 80이 그만큼 믿을 만한지 봤습니다.</p></div>
-        <div class="exp-cell"><h4>실험 설계</h4><ul><li>현재 후보를 잴 때와 똑같은 구성으로 측정</li><li>공식 평가 30회</li><li>노이즈 측정 100회 (횡단보도 구간 90회 + 전체 코스 10회)</li></ul></div>
-        <div class="exp-cell"><h4>결과</h4><p>공식 평가 30회 모두 100점. 노이즈 측정 100회 중 실패 0회. 다만 1회는 보행자가 다 나가기 직전에 출발했습니다(가장 가까운 거리 5.4 m, 현재 후보는 100회 모두 6.2 m 이상).</p></div>
-        <div class="exp-cell read"><h4>해석</h4><p>현재 후보와 거의 같은 수준입니다. 안전 여유는 현재 후보가 조금 더 깨끗하고, 강화학습을 많이 거쳤다는 점은 이쪽이 낫습니다. 대안 후보로 남겨 두었습니다.</p></div>
+        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>당시 후보(실험 11의 update 20)는 강화학습을 짧게만 거쳤습니다. 강화학습을 7배 더 한 실험 13의 update 80이 그만큼 믿을 만한지 봤습니다.</p></div>
+        <div class="exp-cell"><h4>실험 설계</h4><ul><li>당시 후보를 잴 때와 똑같은 구성으로 측정</li><li>공식 평가 30회</li><li>노이즈 측정 100회 (횡단보도 구간 90회 + 전체 코스 10회)</li></ul></div>
+        <div class="exp-cell"><h4>결과</h4><p>공식 평가 30회 모두 100점. 노이즈 측정 100회 중 실패 0회. 다만 1회는 보행자가 다 나가기 직전에 출발했습니다(가장 가까운 거리 5.4 m, 당시 후보는 100회 모두 6.2 m 이상).</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p>당시 후보와 거의 같은 수준입니다. 안전 여유는 당시 후보가 조금 더 깨끗하고, 강화학습을 많이 거쳤다는 점은 이쪽이 낫습니다. 12-18에 다른 PC에서도 같은 점수가 나오는 것을 확인한 뒤 이 모델을 최종 제출 후보로 정했습니다.</p></div>
       </div>
     </article>
   </div>
 </section>
 
 <!-- ================================================================ 10 -->
+<section class="sec" id="stage5">
+  <div class="sec-head"><span class="sec-no">10</span><h2>5단계 · 더 빨리 달릴 수 있는가 (12-14)</h2></div>
+  <p class="stage-q">질문: 같은 100점이라면 완주 시간을 줄일 수 있는가? 빨라져도 안전 여유가 유지되는가?</p>
+  <p class="para">신경망은 expert의 시범을 따라 배우고 보상도 expert의 속도까지만 쳐 주므로, 지금 방식에서는 expert보다 빨리 달리지 않습니다. 그래서 expert의 순항 속도를 초속 7 m에서 9 m로 올리고, 시범 수집부터 모방학습, DAgger, PPO 미세조정까지 전부 다시 했습니다. 채점에는 주행 시간이 들어가지 않으므로(600초 제한만 있음) 점수를 올리려는 실험은 아닙니다.</p>
+  <div class="exps">
+    <article class="exp" id="e-fast">
+      <div class="exp-head">
+        <div class="exp-top"><span class="exp-no">실험 15</span><h3>expert를 더 빠르게 (초속 7 m → 9 m)</h3><span class="chip bad">빨라졌지만 덜 안전, 채택 안 함</span></div>
+        <div class="exp-meta"><code>20261214-0024_local_csteer-s-il-ppo-v9-bc10</code> · 시범 30회 + DAgger 22회 + 100 update · 전체 2.5시간 · 공식 DS 100.00</div>
+      </div>
+      <div class="exp-grid">
+        <div class="exp-cell"><h4>무엇을 보려고 했나</h4><p>시범만 빠르게 바꾸면 신경망도 그만큼 빨리 완주하는지, 그리고 그때도 횡단보도 정지 같은 안전 여유가 유지되는지 봤습니다.</p></div>
+        <div class="exp-cell"><h4>실험 설계</h4><ul><li>바꾼 것: expert의 순항 속도만 초속 7 m → 9 m (보상이 쳐 주는 속도 상한도 같은 값으로)</li><li>그 외는 실험 13과 동일. 시범 수집, 모방학습, DAgger, PPO 미세조정을 처음부터 다시</li><li>새로 생기는 과제: 빨라진 차는 저속 차량 구간에서 앞차를 따라잡으므로, 앞차를 따라가는 법도 배워야 함</li></ul></div>
+        <div class="exp-cell"><h4>결과</h4><p>공식 평가는 모방학습 모델과 PPO 체크포인트 다섯 개 모두 100점이고, 완주 시간이 193 – 197초에서 164 – 168초로 줄었습니다. 앞차도 14 m 이상 간격을 두고 따라갔습니다. 그러나 노이즈 측정에서 횡단보도 실패가 크게 늘었습니다. update 20은 30회 중 13회, update 100은 30회 중 7회 실패했고 대부분 보행자 충돌이었습니다. 흔들림 없이 잰 8회에서도 update 20이 한 번 충돌했습니다.</p></div>
+        <div class="exp-cell read"><h4>해석</h4><p>시간은 15 % 줄었지만 점수는 그대로이고, 안전 여유는 크게 줄었습니다. 얻는 것 없이 위험만 커지므로 채택하지 않았습니다. 왜 약해졌는지는 확인하지 못했습니다. 모방학습 단계에서 시범과의 오차가 기존의 5배쯤으로 컸다는 신호는 있었지만, 모방학습 모델만 따로 노이즈 측정을 하지는 않았습니다.</p></div>
+      </div>
+    </article>
+  </div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>항목</th><th>expert 초속 7 m<br>실험 13</th><th>expert 초속 9 m<br>실험 15</th></tr></thead>
+      <tbody>
+        <tr><th>공식 평가 (체크포인트 5개 × 3회)</th><td>15회 모두 100.00</td><td>15회 모두 100.00</td></tr>
+        <tr><th>완주 시간</th><td>193 – 197초</td><td>164 – 168초</td></tr>
+        <tr><th>expert 시범 30회 중 완주</th><td>30회</td><td>29회 (1회는 장애물 앞에서 충돌)</td></tr>
+        <tr><th>PPO 학습 중 보행자 충돌</th><td>0회</td><td>4회</td></tr>
+        <tr><th>노이즈 측정 실패, update 20 (횡단보도 구간)</th><td>30회 중 0회</td><td>30회 중 13회</td></tr>
+        <tr><th>노이즈 측정 실패, update 100 (횡단보도 구간)</th><td>60회 중 1회</td><td>30회 중 7회</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="tbl-note">두 실험은 expert의 속도만 다르고 나머지 설정은 같습니다. 실험 15는 전체 코스 노이즈 측정 10회씩에서도 update 20과 update 100이 각각 4회 실패했습니다.</p>
+
+  <figure>
+    <div class="fig-title">노이즈 측정 30회 중 실패한 횟수 (expert 속도별)</div>
+    <div class="fig-sub">네모 하나가 주행 1회. 횡단보도 구간, 조작에 무작위 흔들림을 얹음</div>
+    <div class="waffles">
+      <div class="waffle" tabindex="0" data-tip="기존 expert (실험 13) · update 20&#10;30회 중 0회 실패">
+        <div class="waffle-title">초속 7 m · update 20</div>
+        <div class="waffle-grid" aria-hidden="true"><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i></div>
+        <div class="waffle-val"><b>0</b> / 30회</div>
+        <div class="waffle-note">실험 13</div>
+      </div>
+      <div class="waffle" tabindex="0" data-tip="빠른 expert (실험 15) · update 20&#10;30회 중 13회 실패&#10;충돌 11회, 보행자가 있는데 통과 2회">
+        <div class="waffle-title">초속 9 m · update 20</div>
+        <div class="waffle-grid" aria-hidden="true"><i class="c f x"></i><i class="c f x"></i><i class="c f x"></i><i class="c f x"></i><i class="c f x"></i><i class="c f x"></i><i class="c f x"></i><i class="c f x"></i><i class="c f x"></i><i class="c f x"></i><i class="c f x"></i><i class="c f"></i><i class="c f"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i></div>
+        <div class="waffle-val"><b>13</b> / 30회</div>
+        <div class="waffle-note">실험 15 · 충돌 11회 포함</div>
+      </div>
+      <div class="waffle" tabindex="0" data-tip="기존 expert (실험 13) · update 100&#10;30회 중 1회 실패&#10;보행자가 있는데 통과, 충돌 없음&#10;30회를 더 재면 60회 중 1회">
+        <div class="waffle-title">초속 7 m · update 100</div>
+        <div class="waffle-grid" aria-hidden="true"><i class="c f"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i></div>
+        <div class="waffle-val"><b>1</b> / 30회</div>
+        <div class="waffle-note">실험 13 · 충돌 없음</div>
+      </div>
+      <div class="waffle" tabindex="0" data-tip="빠른 expert (실험 15) · update 100&#10;30회 중 7회 실패&#10;충돌 6회, 보행자가 있는데 통과 1회">
+        <div class="waffle-title">초속 9 m · update 100</div>
+        <div class="waffle-grid" aria-hidden="true"><i class="c f x"></i><i class="c f x"></i><i class="c f x"></i><i class="c f x"></i><i class="c f x"></i><i class="c f x"></i><i class="c f"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i></div>
+        <div class="waffle-val"><b>7</b> / 30회</div>
+        <div class="waffle-note">실험 15 · 충돌 6회 포함</div>
+      </div>
+    </div>
+    <div class="legend"><span><i class="key-box" style="background:var(--cell)"></i>정상 (도로가 빈 뒤 출발)</span><span><i class="key-box" style="background:var(--crit)"></i>보행자가 있는데 통과</span><span><i class="c f x" style="display:inline-block"></i>충돌</span></div>
+    <figcaption>expert를 빠르게 한 모델은 짧게 학습한 것도 끝까지 학습한 것도 실패가 크게 늘었고, 대부분 충돌이었습니다. 공식 평가 3회로는 이 차이가 보이지 않았습니다(둘 다 100점).</figcaption>
+  </figure>
+</section>
+
+<!-- ================================================================ 11 -->
 <section class="sec" id="conclusion">
-  <div class="sec-head"><span class="sec-no">10</span><h2>종합 결론</h2></div>
+  <div class="sec-head"><span class="sec-no">11</span><h2>종합 결론</h2></div>
   <div class="prose">
     <h3>실험으로 확인한 것</h3>
     <ol>
@@ -819,14 +891,16 @@ details.tv .tbl-wrap { margin-top: 10px; }
       <li><strong>시범을 따라 배우면 100점이 나옵니다.</strong> (실험 8 · 9)</li>
       <li><strong>그 모델을 강화학습으로 미세조정해도 공식 점수는 100점입니다. 그러나 오래 학습할수록 횡단보도 정지가 약해집니다.</strong> 공식 평가 3회로는 보이지 않아 측정을 따로 만들었습니다. (실험 10 – 12)</li>
       <li><strong>정지를 지키는 가장 큰 요인은 BC 보조 손실입니다.</strong> 빼면 다섯 체크포인트 중 셋의 공식 점수가 77 – 84점으로 떨어지고, 세게 걸수록 실패가 줄었습니다. 보상을 고치는 것은 그다음입니다. (실험 13 · 14)</li>
+      <li><strong>시범을 빠르게 하면 완주 시간은 줄지만 횡단보도 정지가 약해집니다.</strong> 공식 점수는 똑같이 100점이고 시간은 점수에 들어가지 않으므로, 빠른 모델은 후보로 쓰지 않습니다. (실험 15)</li>
     </ol>
-    <h3>제출 후보 두 개</h3>
+    <h3>제출 후보와 대안</h3>
   </div>
   <div class="tbl-wrap">
     <table>
-      <thead><tr><th>항목</th><th>현재 후보<br>실험 11의 update 20</th><th>대안 후보<br>실험 13의 update 80</th></tr></thead>
+      <thead><tr><th>항목</th><th>대안 (이전 후보)<br>실험 11의 update 20</th><th>제출 후보<br>실험 13의 update 80</th></tr></thead>
       <tbody>
-        <tr><th>공식 평가</th><td>36회 모두 100.00</td><td>33회 모두 100.00</td></tr>
+        <tr><th>공식 평가 (학습한 PC)</th><td>36회 모두 100.00</td><td>33회 모두 100.00</td></tr>
+        <tr><th>공식 평가 (그래픽 카드가 다른 PC)</th><td>13회 모두 100.00</td><td>13회 모두 100.00</td></tr>
         <tr><th>노이즈 측정 100회 중 실패</th><td>0회</td><td>0회</td></tr>
         <tr><th>노이즈 측정에서 보행자와 가장 가까웠던 거리</th><td>6.2 m</td><td>5.4 m (1회, 나머지는 6.2 m 이상)</td></tr>
         <tr><th>조작 부분을 강화학습으로 학습한 양</th><td>10 update</td><td>70 update</td></tr>
@@ -835,7 +909,7 @@ details.tv .tbl-wrap { margin-top: 10px; }
     </table>
   </div>
   <div class="prose">
-    <p>공식 점수는 같습니다. 현재 후보는 안전 여유가 조금 더 깨끗하고, 대안 후보는 강화학습을 훨씬 많이 거쳤습니다. 어느 쪽을 낼지는 채점 환경에 가까운 다른 PC에서 둘 다 재 본 뒤 정할 예정입니다.</p>
+    <p>공식 점수는 두 PC에서 모두 같아서 점수로는 가를 수 없었습니다. 강화학습을 7배 더 거친 실험 13의 update 80을 제출 후보로 정했습니다. 실험 11의 update 20은 노이즈 측정의 안전 여유가 조금 더 깨끗해서 대안으로 남겨 둡니다.</p>
     <h3>노이즈 측정 전체 결과</h3>
   </div>
   <div class="tbl-wrap">
@@ -848,6 +922,7 @@ details.tv .tbl-wrap { margin-top: 10px; }
         <tr><th>보상 safe4 (실험 12)</th><td class="num">40회 중 1</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">40회 중 2</td></tr>
         <tr><th>계수 10 (실험 13)</th><td class="num">30회 중 0</td><td class="num">30회 중 0</td><td class="num">30회 중 1</td><td class="num">100회 중 0</td><td class="num">60회 중 1</td></tr>
         <tr><th>계수 0 (실험 14)</th><td class="num">30회 중 1</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">30회 중 10</td></tr>
+        <tr><th>expert 초속 9 m, 계수 10 (실험 15)</th><td class="num">40회 중 17</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">40회 중 11</td></tr>
       </tbody>
     </table>
   </div>
@@ -856,23 +931,23 @@ details.tv .tbl-wrap { margin-top: 10px; }
   <div class="prose">
     <h3>아직 확인하지 못한 것</h3>
     <ul>
-      <li><strong>다른 PC에서의 점수.</strong> 모든 측정을 PC 한 대에서 했습니다. 채점용 PC는 그래픽 카드가 달라 카메라 영상이 조금 다를 수 있습니다.</li>
+      <li><strong>채점용 PC에서의 점수.</strong> 그래픽 카드가 다른 PC 한 대에서 두 모델 모두 100점을 확인했지만, 채점용 PC의 사양은 모릅니다. 노이즈 측정은 학습한 PC에서만 했습니다.</li>
       <li><strong>다른 시드에서의 재현.</strong> 모든 학습을 시드 42 한 번씩만 했습니다. 같은 설정으로 다시 학습해도 같은 결과가 나오는지는 모릅니다.</li>
       <li><strong>저속 차량 · 장애물 구간만 따로 잰 안전 여유.</strong> 이 구간들은 공식 평가와 전체 코스 노이즈 측정에서 위반이 없다는 것만 확인했습니다.</li>
       <li><strong>실패 횟수가 적은 비교의 신뢰도.</strong> 30회 중 1회와 4회의 차이처럼 횟수가 적은 비교는 우연일 수 있습니다. 본문에서 "효과 미확인", "우연일 수 있음"이라고 적은 곳이 이에 해당합니다.</li>
+      <li><strong>빠른 expert에서 횡단보도 정지가 약해진 원인.</strong> 모방학습 단계에서 이미 약했는지, PPO 미세조정에서 약해졌는지 재지 않았습니다.</li>
     </ul>
     <h3>다음에 할 일</h3>
     <ul>
-      <li>다른 PC에서 두 후보를 공식 평가로 다시 확인</li>
       <li>보고서용 비교 실험 두 가지: 평가 부분만 먼저 학습하는 10 update를 빼면 어떻게 되는지, "코스를 얼마나 왔는지" 입력을 빼면 어떻게 되는지</li>
       <li>제출물 구성과 최종 점검</li>
     </ul>
   </div>
 </section>
 
-<!-- ================================================================ 11 -->
+<!-- ================================================================ 12 -->
 <section class="sec" id="all-runs">
-  <div class="sec-head"><span class="sec-no">11</span><h2>전체 실험 표</h2></div>
+  <div class="sec-head"><span class="sec-no">12</span><h2>전체 실험 표</h2></div>
   <div class="tbl-wrap">
     <table>
       <thead><tr><th>번호</th><th>날짜</th><th>바꾼 것 (기준 대비 한 가지)</th><th>학습량</th><th class="num">공식 DS</th><th>판정</th></tr></thead>
@@ -891,13 +966,14 @@ details.tv .tbl-wrap { margin-top: 10px; }
         <tr><td><a href="#e12">12</a></td><td>12-12</td><td>실험 11에서 보상만 <code>safe4</code></td><td>100 update</td><td class="num">100.00</td><td><span class="chip warn">효과 미확인</span></td></tr>
         <tr><td><a href="#e13">13</a></td><td>12-12</td><td>실험 11에서 BC 계수만 10</td><td>100 update</td><td class="num">100.00</td><td><span class="chip good">효과 있음</span></td></tr>
         <tr><td><a href="#e14">14</a></td><td>12-12</td><td>실험 11에서 BC 계수만 0</td><td>100 update</td><td class="num">78.99</td><td><span class="chip bad">점수 하락</span></td></tr>
+        <tr><td><a href="#e-fast">15</a></td><td>12-14</td><td>실험 13에서 expert 속도만 초속 9 m (시범 수집부터 다시)</td><td>100 update</td><td class="num">100.00</td><td><span class="chip bad">채택 안 함</span></td></tr>
       </tbody>
     </table>
   </div>
-  <p class="tbl-note">공식 DS는 그 실험에서 대표로 삼은 체크포인트의 3회 평균입니다(실험 6은 update 200, 실험 10 – 13은 다섯 체크포인트 모두 100.00, 실험 14는 update 100). 이 밖에 결과 파일을 받지 못해 버린 실행 1개, 보상 결함을 발견해 바로 멈춘 실행 1개, 명령 동작만 확인한 짧은 실행 1개가 있습니다.</p>
+  <p class="tbl-note">공식 DS는 그 실험에서 대표로 삼은 체크포인트의 3회 평균입니다(실험 6은 update 200, 실험 10 – 13 · 15는 다섯 체크포인트 모두 100.00, 실험 14는 update 100). 이 밖에 결과 파일을 받지 못해 버린 실행 1개, 보상 결함을 발견해 바로 멈춘 실행 1개, 명령 동작만 확인한 짧은 실행 1개가 있습니다.</p>
 </section>
 
-<p class="foot">이 문서의 숫자는 실험 등록부와 각 실험 폴더의 평가 로그에서 가져왔습니다. 모든 학습과 측정은 CARLA 0.9.16, Town05 고정 코스, PC 한 대에서 했습니다.</p>
+<p class="foot">이 문서의 숫자는 실험 등록부와 각 실험 폴더의 평가 로그에서 가져왔습니다. 모든 학습과 측정은 CARLA 0.9.16, Town05 고정 코스에서 했습니다. 학습과 대부분의 측정은 PC 한 대에서 했고, 두 후보의 공식 평가만 다른 PC 한 대에서 한 번 더 했습니다.</p>
 
 </div>
 <div id="tip" role="tooltip" hidden></div>

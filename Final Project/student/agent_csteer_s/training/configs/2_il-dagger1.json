@@ -1,0 +1,16 @@
+{
+ "agent": "agent_csteer_s",
+ "action": "pedal_steer_angle",
+ "data": "data/expert,data/dagger_probe,data/dagger1",
+ "rebuild_obs": 0,
+ "episodes": 52,
+ "steps": 57764,
+ "steer_weight": 10.0,
+ "epochs": 35,
+ "learning_rate": 0.001,
+ "batch_size": 256,
+ "seed": 42,
+ "best_loss": 0.007363049304882535,
+ "model": "experiments\\20261212-0240_local_il-dagger1\\model.pth",
+ "finished": "2026-12-12 02:41:55"
+}

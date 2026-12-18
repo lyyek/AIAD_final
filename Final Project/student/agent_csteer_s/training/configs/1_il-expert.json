@@ -1,0 +1,16 @@
+{
+ "agent": "agent_csteer_s",
+ "action": "pedal_steer_angle",
+ "data": "data/expert",
+ "rebuild_obs": 0,
+ "episodes": 30,
+ "steps": 31645,
+ "steer_weight": 10.0,
+ "epochs": 50,
+ "learning_rate": 0.001,
+ "batch_size": 256,
+ "seed": 42,
+ "best_loss": 0.0017338306333445543,
+ "model": "experiments\\20261212-0202_local_il-expert\\model.pth",
+ "finished": "2026-12-12 02:23:59"
+}

@@ -1,0 +1,103 @@
+{
+ "result": "READY",
+ "status": "ok",
+ "error": null,
+ "mean_driving_score": 100.0,
+ "runs_requested": 3,
+ "driving_scores": [
+  100.0,
+  100.0,
+  100.0
+ ],
+ "runs": [
+  {
+   "driving_score": 100.0,
+   "route_completion": 100.0,
+   "sections": 3,
+   "progress_m": 1184.4,
+   "infraction_penalty": 1.0,
+   "counts": {
+    "pedestrian": 0,
+    "vehicle": 0,
+    "static": 0,
+    "lane": 0
+   },
+   "collisions": [],
+   "end_reason": "goal",
+   "duration_s": 193.8,
+   "nan_steps": 0,
+   "ignored_keys": [],
+   "wall_s": 47.1
+  },
+  {
+   "driving_score": 100.0,
+   "route_completion": 100.0,
+   "sections": 3,
+   "progress_m": 1184.4,
+   "infraction_penalty": 1.0,
+   "counts": {
+    "pedestrian": 0,
+    "vehicle": 0,
+    "static": 0,
+    "lane": 0
+   },
+   "collisions": [],
+   "end_reason": "goal",
+   "duration_s": 195.1,
+   "nan_steps": 0,
+   "ignored_keys": [],
+   "wall_s": 47.1
+  },
+  {
+   "driving_score": 100.0,
+   "route_completion": 100.0,
+   "sections": 3,
+   "progress_m": 1184.4,
+   "infraction_penalty": 1.0,
+   "counts": {
+    "pedestrian": 0,
+    "vehicle": 0,
+    "static": 0,
+    "lane": 0
+   },
+   "collisions": [],
+   "end_reason": "goal",
+   "duration_s": 194.0,
+   "nan_steps": 0,
+   "ignored_keys": [],
+   "wall_s": 47.5
+  }
+ ],
+ "max_act_s": 0.003,
+ "minutes": 2.5,
+ "warnings": 0,
+ "release_modified": [],
+ "path_fixes": [],
+ "errors": [],
+ "restarts": 0,
+ "cpu_fallback": [],
+ "outside_reads": [],
+ "outside_imports": [],
+ "python": "3.12.16",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "packages": {
+  "numpy": "1.26.4",
+  "torch": "2.14.1"
+ },
+ "time": "2026-12-18 17:08:07",
+ "files": {
+  "agent.py": "4a0edcc003654e200e82b5ef7fe060f0699c129759f7a6dafd028e0a6a442b68",
+  "model.pth": "29b3dddc1640c9753d0162e5a75034b6c2af2e7a5c65af43c243f82bacf210f2",
+  "requirements.txt": "45bc2dac20580574d60129d012d23444a6e85df995a98cd134124bb66ba4c472",
+  "training/README.md": "21e07eda57a6356fd45cbd98d339cfe6eb3744876f40e19b9521f60cc452337c",
+  "training/collect_expert.py": "179f75043aeaf3f051e8118c38e31450ef0f6710523c675c1ff08ae3bbb89bba",
+  "training/margin_probe.py": "fc7bfa871e5187f45d5bfc43836e19128a0c1db0a043786b1bd0023b2d8f80af",
+  "training/promote_model.py": "4650caac95ae72ca5faba0f6f2d4c864edd16a91109e83f4bffc8cefa06aad7a",
+  "training/train_il.py": "0c8f871b4d083b6c7688e418910060d7fc294613158ffbdb2172cf7729e4286a",
+  "training/train_rl.py": "a86d449170334ce77208f1618c7dc57c38f47abec5f7464dcb8bb9a09685edb7",
+  "training/training.py": "a3d0bde68303e83132defa6ce5fb4b0f4a10e39de5ae9b3d8cfffaa2069b6dc5",
+  "training/configs/1_il-expert.json": "4d19e05957301db113bc958fc2f716818bc0ad3200554b7824c6029e32774d52",
+  "training/configs/2_il-dagger1.json": "d9dfbda07a2370dddac8282583e76381958dac8dfa17855d797a1d7341ca8a8c",
+  "training/configs/3_ppo-finetune-bc10.json": "de19e1fc717504ba6cd39f0ccab7dd43891fe6f670e60243d169d9f544f0500d"
+ }
+}
