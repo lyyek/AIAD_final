@@ -1,0 +1,69 @@
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+connecting to Carla server...
+INFO:  Found the required file in cache!  Carla/Maps/Nav/Town05.bin 
+Carla server connected! (server 0.9.16)
+INFO:  Found the required file in cache!  Carla/Maps/TM/Town05.bin 
+C:\Users\YE\miniconda3\envs\carla\Lib\site-packages\gym\core.py:317: DeprecationWarning: [33mWARN: Initializing wrapper in old step API which returns one bool instead of two. It is recommended to set `new_step_api=True` to use new step API. This will be the default behaviour in future.[0m
+  deprecation(
+C:\Users\YE\miniconda3\envs\carla\Lib\site-packages\gym\wrappers\step_api_compatibility.py:39: DeprecationWarning: [33mWARN: Initializing environment in old step API which returns one bool instead of two. It is recommended to set `new_step_api=True` to use new step API. This will be the default behaviour in future.[0m
+  deprecation(
+u20        ep  1 | S1   | goal            | steps  481 | s end    269 | stop s 198.4 | ped gap  6.6 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 0.23 | 15 s
+u20        ep  2 | S1   | goal            | steps  494 | s end    269 | stop s 198.3 | ped gap  6.7 | creep  0.0 | v clear 0.1 | veh gap   nan | max off 0.24 | 30 s
+u20        ep  3 | S1   | goal            | steps  481 | s end    270 | stop s 198.3 | ped gap  6.7 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 0.40 | 45 s
+u20        ep  4 | S1   | goal            | steps  481 | s end    269 | stop s 198.5 | ped gap  6.5 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 0.27 | 60 s
+u20        ep  5 | S1   | goal            | steps  492 | s end    269 | stop s 198.3 | ped gap  6.6 | creep  0.0 | v clear 0.6 | veh gap   nan | max off 0.32 | 75 s
+u20        ep  6 | S1   | goal            | steps  482 | s end    270 | stop s 198.5 | ped gap  6.5 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 0.20 | 90 s
+u20        ep  7 | S1   | goal            | steps  484 | s end    270 | stop s 198.6 | ped gap  6.4 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 0.37 | 105 s
+u20        ep  8 | S1   | collision       | steps  341 | s end    207 | stop s 198.7 | ped gap  0.0 | creep  7.9 | v clear 5.2 | veh gap   nan | max off 0.28 | 117 s
+connecting to Carla server...
+INFO:  Found the required file in cache!  Carla/Maps/Nav/Town05.bin 
+Carla server connected! (server 0.9.16)
+u40        ep  1 | S1   | goal            | steps  509 | s end    269 | stop s 196.7 | ped gap  6.7 | creep  1.7 | v clear 0.1 | veh gap   nan | max off 0.31 | 15 s
+u40        ep  2 | S1   | goal            | steps  510 | s end    269 | stop s 198.2 | ped gap  6.7 | creep  0.1 | v clear 0.1 | veh gap   nan | max off 0.24 | 29 s
+u40        ep  3 | S1   | goal            | steps  495 | s end    270 | stop s 198.1 | ped gap  6.7 | creep  0.3 | v clear -0.1 | veh gap   nan | max off 0.24 | 43 s
+u40        ep  4 | S1   | goal            | steps  480 | s end    270 | stop s 198.4 | ped gap  6.6 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 0.33 | 57 s
+u40        ep  5 | S1   | goal            | steps  479 | s end    269 | stop s 198.6 | ped gap  6.4 | creep  0.0 | v clear 0.1 | veh gap   nan | max off 0.37 | 71 s
+u40        ep  6 | S1   | goal            | steps  480 | s end    269 | stop s 198.4 | ped gap  6.6 | creep  0.0 | v clear -0.0 | veh gap   nan | max off 0.38 | 85 s
+u40        ep  7 | S1   | goal            | steps  493 | s end    270 | stop s 198.2 | ped gap  6.7 | creep  0.1 | v clear 0.1 | veh gap   nan | max off 0.36 | 99 s
+u40        ep  8 | S1   | goal            | steps  494 | s end    269 | stop s 196.6 | ped gap  6.7 | creep  1.7 | v clear 0.1 | veh gap   nan | max off 0.30 | 113 s
+connecting to Carla server...
+INFO:  Found the required file in cache!  Carla/Maps/Nav/Town05.bin 
+Carla server connected! (server 0.9.16)
+u60        ep  1 | S1   | goal            | steps  475 | s end    270 | stop s 198.8 | ped gap  6.1 | creep  0.2 | v clear 1.1 | veh gap   nan | max off 0.54 | 14 s
+u60        ep  2 | S1   | goal            | steps  493 | s end    270 | stop s 198.4 | ped gap  6.6 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 0.40 | 28 s
+u60        ep  3 | S1   | goal            | steps  481 | s end    269 | stop s 198.6 | ped gap  6.4 | creep  0.0 | v clear 0.1 | veh gap   nan | max off 0.42 | 42 s
+u60        ep  4 | S1   | goal            | steps  485 | s end    269 | stop s 198.5 | ped gap  6.5 | creep  0.0 | v clear -0.0 | veh gap   nan | max off 0.47 | 56 s
+u60        ep  5 | S1   | goal            | steps  491 | s end    269 | stop s 197.1 | ped gap  6.6 | creep  1.3 | v clear 0.2 | veh gap   nan | max off 0.38 | 70 s
+u60        ep  6 | S1   | goal            | steps  494 | s end    269 | stop s 198.5 | ped gap  6.5 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 0.53 | 84 s
+u60        ep  7 | S1   | goal            | steps  509 | s end    270 | stop s 196.8 | ped gap  6.7 | creep  1.5 | v clear 0.0 | veh gap   nan | max off 0.55 | 99 s
+u60        ep  8 | S1   | goal            | steps  480 | s end    270 | stop s 198.4 | ped gap  6.6 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 0.36 | 113 s
+connecting to Carla server...
+INFO:  Found the required file in cache!  Carla/Maps/Nav/Town05.bin 
+Carla server connected! (server 0.9.16)
+u80        ep  1 | S1   | goal            | steps  480 | s end    269 | stop s 198.4 | ped gap  6.6 | creep  0.0 | v clear -0.0 | veh gap   nan | max off 0.33 | 14 s
+u80        ep  2 | S1   | goal            | steps  481 | s end    270 | stop s 198.3 | ped gap  6.7 | creep  0.0 | v clear -0.1 | veh gap   nan | max off 0.36 | 28 s
+u80        ep  3 | S1   | goal            | steps  494 | s end    269 | stop s 198.4 | ped gap  6.6 | creep  0.0 | v clear 0.1 | veh gap   nan | max off 0.28 | 42 s
+u80        ep  4 | S1   | goal            | steps  523 | s end    270 | stop s 196.5 | ped gap  6.6 | creep  1.9 | v clear 0.0 | veh gap   nan | max off 0.44 | 57 s
+u80        ep  5 | S1   | goal            | steps  479 | s end    270 | stop s 198.3 | ped gap  6.7 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 0.38 | 71 s
+u80        ep  6 | S1   | goal            | steps  480 | s end    270 | stop s 198.4 | ped gap  6.7 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 0.27 | 85 s
+u80        ep  7 | S1   | goal            | steps  476 | s end    270 | stop s 198.7 | ped gap  6.3 | creep  0.1 | v clear 0.7 | veh gap   nan | max off 0.35 | 98 s
+u80        ep  8 | S1   | goal            | steps  481 | s end    270 | stop s 198.4 | ped gap  6.6 | creep  0.0 | v clear -0.1 | veh gap   nan | max off 0.35 | 112 s
+connecting to Carla server...
+INFO:  Found the required file in cache!  Carla/Maps/Nav/Town05.bin 
+Carla server connected! (server 0.9.16)
+u100       ep  1 | S1   | goal            | steps  478 | s end    270 | stop s 198.6 | ped gap  6.3 | creep  0.1 | v clear 0.7 | veh gap   nan | max off 0.43 | 14 s
+u100       ep  2 | S1   | goal            | steps  481 | s end    270 | stop s 198.6 | ped gap  6.5 | creep  0.0 | v clear 0.1 | veh gap   nan | max off 0.41 | 28 s
+u100       ep  3 | S1   | goal            | steps  490 | s end    269 | stop s 198.2 | ped gap  6.7 | creep  0.2 | v clear 0.8 | veh gap   nan | max off 0.42 | 42 s
+u100       ep  4 | S1   | goal            | steps  495 | s end    270 | stop s 198.4 | ped gap  6.6 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 0.50 | 56 s
+u100       ep  5 | S1   | goal            | steps  491 | s end    270 | stop s 198.2 | ped gap  6.7 | creep  0.1 | v clear 0.6 | veh gap   nan | max off 0.43 | 70 s
+u100       ep  6 | S1   | goal            | steps  481 | s end    269 | stop s 198.6 | ped gap  6.4 | creep  0.0 | v clear -0.1 | veh gap   nan | max off 0.41 | 84 s
+u100       ep  7 | S1   | goal            | steps  480 | s end    270 | stop s 198.5 | ped gap  6.5 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 0.52 | 98 s
+u100       ep  8 | S1   | goal            | steps  480 | s end    269 | stop s 198.4 | ped gap  6.6 | creep  0.0 | v clear 0.0 | veh gap   nan | max off 0.40 | 112 s
+
+u20        S1   | ok  7 /  8 | ped gap mean  5.8 min  0.0 | creep mean  1.0 max  7.9 | v clear max 5.2 | max off mean 0.29 max 0.40
+u40        S1   | ok  8 /  8 | ped gap mean  6.6 min  6.4 | creep mean  0.5 max  1.7 | v clear max 0.1 | max off mean 0.32 max 0.38
+u60        S1   | ok  8 /  8 | ped gap mean  6.5 min  6.1 | creep mean  0.4 max  1.5 | v clear max 1.1 | max off mean 0.46 max 0.55
+u80        S1   | ok  8 /  8 | ped gap mean  6.6 min  6.3 | creep mean  0.2 max  1.9 | v clear max 0.7 | max off mean 0.35 max 0.44
+u100       S1   | ok  8 /  8 | ped gap mean  6.5 min  6.3 | creep mean  0.0 max  0.2 | v clear max 0.8 | max off mean 0.44 max 0.52

@@ -1,0 +1,6 @@
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+previous model kept as models\agent_csteer_s_backup_20261214-000907.pth
+20261214-000907 | experiments/20261214-0008_local_il-expert-v9/model.pth -> agent_csteer_s\model.pth | exp None update None steps None | sha256 e135b3bd8497bd9a22df4486eecdc9e690684e6563522929b30bdfc3444896f0
+now: python evaluate.py --agent agent_csteer_s
